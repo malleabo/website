@@ -1,7 +1,7 @@
 /* One shop dashboard, before and after Malleabo. The "before" screen is the catalog's base UI. */
 import { listPages, openPage, propose, resolve } from './core.js';
 import { catalogs, reply as say } from './shop.js';
-import { ask as send, esc, surface, touched } from './ui.js';
+import { ask as send, esc, surface, touched, wake } from './ui.js';
 const $ = i => document.getElementById(i);
 
 const catalog = openPage(catalogs.before);
@@ -67,6 +67,7 @@ export function start() {
     } catch (e) { reply = e.message; }
     busy = false; $('b-q').value = ''; render();
   };
+  $('b-q').addEventListener('focus', () => wake('before', at));
   $('b-ask').onsubmit = e => { e.preventDefault(); ask($('b-q').value); };
   $('b-guess').onclick = e => { const g = guesses[e.target.dataset.g]; if (!g || busy) return; guesses = []; reply = say({ kind: 'do', ...g }); apply(g, asked); render(); };
   redraw = render; render();

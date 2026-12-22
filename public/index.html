@@ -92,7 +92,7 @@ h1{font-size:clamp(36px,5vw,60px);line-height:1.02;letter-spacing:-.03em;text-wr
 <form id="ask"><input id="q" maxlength="500" autocomplete="off" aria-label="Ask to change the shop dashboard below" placeholder="What do you need to see?"><button type="button" id="mic" aria-label="Speak instead of typing" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="go">Ask</button></form>
 <div id="tips"></div>
 <div id="app" class="shop"><div id="talk"><p id="reply" aria-live="polite"></p><span id="guess"></span><span class="acts"><button id="undo">Undo</button><button id="reset">Start over</button><button id="share">Copy link</button></span></div><div class="grid" id="grid"></div><p id="blank" hidden>An empty page. What do you want to see here?</p><div id="how"></div></div>
-<p class="fine" id="fine">An invented shop with made-up data. What you type is sent to Cloudflare to be understood.</p>
+<p class="fine" id="fine">An invented shop with made-up data. Most requests are understood in your browser. The rest are sent to Cloudflare.</p>
 </div>
 </section>
 
@@ -295,8 +295,12 @@ Sidebar: malleable(Menu, {
 <h3>Keep your key safe</h3>
 <p>The browser never talks to the model. It sends the request to your route, your server adds the key, and only the resulting change goes back.</p>
 <ul class="plain"><li><b>Import models from <code>@malleabo/ai/server</code>, only in server code.</b> In code for the browser, that import fails the build.</li><li><b>Keep the token in your server's environment.</b> Names that start with <code>NEXT_PUBLIC_</code> or <code>VITE_</code> are copied into the page, where anyone can read them.</li><li><b>Give it as little power as you can.</b> For Clef, use a Cloudflare token with only the Workers AI permission.</li><li><b>Limit requests per user</b> with <code>allow</code>. Hiding the key doesn't stop someone from calling your route all day at your cost.</li></ul>
+<h3>Answer in the browser first</h3>
+<p>A small model can answer many requests right where the user is: no server, no cost, and nothing leaves the device. It only acts when it is sure, and passes on the rest:</p>
+<pre tabindex="0">const ask = smallFirst(loadSmall("/malleabo.bin"), httpAsk("/api/ask"));</pre>
+<p>In a test with 240 requests for this shop, 93 still had to go to Clef. Together they got 188 of the 224 possible ones right, and Clef alone got 167. AI wrote those requests, so real visitors may see other numbers. The file is 13 MB, so load it when someone is about to type.</p>
 <h3>What is sent</h3>
-<p>What users type goes to the model's company, along with the names and descriptions of the widgets they may have. Your data never does. This demo runs on Clef-flash, so what you type here is sent to Cloudflare. A request takes about 1,700 tokens, or $0.07 per 1,000 requests.</p>
+<p>What users type goes to the model's company, along with the names and descriptions of the widgets they may have. Your data never does. This demo first tries a small model in your browser. What that one isn't sure of is sent to Cloudflare, to Clef-flash. There, a request takes about 1,700 tokens, or $0.07 per 1,000 requests.</p>
 <p>The confidence limits were set with Clef-flash, so test them before you use another model.</p>
 <p id="last" aria-live="polite">Ask the home page demo something, and this line will show how long it took.</p></section>
 

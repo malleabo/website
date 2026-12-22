@@ -1,7 +1,7 @@
 /* The demo on the home page: one shop dashboard that changes when you ask. Only deltas are kept. */
 import { changesPage, listPages, openPage, propose, resolve } from './core.js';
 import { catalogs, reply } from './shop.js';
-import { ask as send, calm, esc, surface, touched, voice } from './ui.js';
+import { ask as send, calm, esc, surface, touched, voice, wake } from './ui.js';
 import recorded from './tour.js';
 const $ = i => document.getElementById(i);
 
@@ -38,14 +38,14 @@ function render() {
   $('blank').hidden = shown.nodes.some(n => !n.side); $('undo').disabled = busy || !S.deltas.length || !!tour; $('reset').disabled = $('share').disabled = !S.deltas.length || !!tour;
   $('tips').innerHTML = tour ? '<button type="button" data-stop>Try it yourself</button>' : TIPS.filter(([, fits]) => fits(tree, S.page)).slice(0, 4).map(([t]) => `<button type="button">${t}</button>`).join('');
   const h = tour?.how ?? how;
-  $('how').innerHTML = h ? `<b>${h.ms ? `Decided in ${h.ms} ms` : 'How it decided'}</b>` + h.map(q => `<div><p>${q.title} <span>${q.of} options</span></p>${q.picks.map(([o, p]) => `<div class="pick"><i style="width:${p}%"></i><span>${esc(o.replace(/[()]/g, ''))}</span><em>${p}%</em></div>`).join('')}</div>`).join('') : '';
+  $('how').innerHTML = h ? `<b>${h.here ? `Understood in your browser in ${h.ms} ms` : h.ms ? `Decided in ${h.ms} ms` : 'How it decided'}</b>${h.here ? '<p>Nothing was sent anywhere.</p>' : ''}` + h.map(q => `<div><p>${q.title} <span>${q.of} options</span></p>${q.picks.map(([o, p]) => `<div class="pick"><i style="width:${p}%"></i><span>${esc(o.replace(/[()]/g, ''))}</span><em>${p}%</em></div>`).join('')}</div>`).join('') : '';
   document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.ver));
   $('log').innerHTML = S.deltas.length ? S.deltas.map(d => {
     const bad = conflicts.filter(c => c.delta === d.id);
     return `<div class="d${d.off ? ' off' : ''}"><label><input type="checkbox" id="t-${esc(d.id)}" data-d="${esc(d.id)}"${d.off ? '' : ' checked'}>${esc(d.why)}</label><code>${d.page !== 'home' ? `<i>${esc(d.page)}</i><br>` : ''}${d.ops.map(o => esc(JSON.stringify(o))).join('<br>')}</code>${bad.length ? `<p class="bad">Set aside: ${esc(bad.map(c => c.message).join('; '))}</p>` : ''}</div>`;
   }).reverse().join('') : '<div class="d"><label>Nothing saved yet</label><code>Ask the demo for something and its delta appears here.</code></div>';
 }
-const timed = out => out.how && Object.assign([...out.how], { ms: out.cached ? 0 : out.ms }); // an answer from the cache says nothing about speed
+const timed = out => out.here ? Object.assign([], { here: true, ms: out.ms }) : out.how && Object.assign([...out.how], { ms: out.cached ? 0 : out.ms }); // an answer from the cache says nothing about speed
 
 /** Applies what the model worked out, or a guess the visitor picked. */
 function apply(out, why) {
@@ -76,8 +76,8 @@ async function ask(text) {
   try {
     const out = await send(S.ver, { text, deltas: S.deltas, last: S.last, version: S.ver, page: S.page }); asked = text; options = out.options ?? []; how = timed(out); said = reply(out, now().tree.settings);
     if (out.kind === 'do') apply(out, text);
-    if (!out.cached) $('last').textContent = `Your last request took ${out.ms} ms, there and back.`;
-  } catch (e) { said = e.message; }
+    if (!out.cached) $('last').textContent = `Your last request took ${out.ms} ms, ${out.here ? 'in your browser' : 'there and back'}.`;
+  } catch (e) { said = e.message; how = null; }
   busy = false; $('go').disabled = false; $('q').value = ''; save(); render();
 }
 
@@ -99,7 +99,7 @@ function stop() { if (!tour) return; tour = null; $('q').value = ''; said = 'You
 
 export function start() {
   paint = surface($('grid'), $('app'), click);
-  for (const e of ['pointerdown', 'focus']) $('q').addEventListener(e, stop);
+  for (const e of ['pointerdown', 'focus']) $('q').addEventListener(e, () => { stop(); wake(S.ver, S.page); });
   addEventListener('keydown', e => { if (tour && !e.metaKey && !e.ctrlKey && e.key.length === 1) { stop(); $('q').focus(); } });
   $('tips').onclick = e => { const b = e.target; if (b.tagName !== 'BUTTON') return; if ('stop' in b.dataset) { stop(); $('q').focus(); } else ask(b.textContent); };
   $('ask').onsubmit = e => { e.preventDefault(); ask($('q').value); };

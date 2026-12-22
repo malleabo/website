@@ -1,6 +1,8 @@
 /* Shared by the home page and the before-and-after page: drawing a tree, and asking the model. */
+import { loadSmall, readAhead, trySmall } from './ai.js';
+import { openPage, resolve } from './core.js';
 import { dragList } from './drag.js';
-import { draw, chart } from './shop.js';
+import { catalogs, chart, draw } from './shop.js';
 export const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 export const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
@@ -66,12 +68,22 @@ export function surface(grid, frame = grid, act = () => {}) {
 /* The number of people in the shop drifts, as it would. */
 setInterval(() => { if (!document.hidden) document.querySelectorAll('[data-live]').forEach(e => { e.textContent = Math.max(12, Math.min(38, +e.textContent + Math.round(Math.random() * 4 - 2))); }); }, 2200);
 
-/** Asks functions/api/ask.js what a request means. `app` names the catalog. Errors carry a sentence for the visitor. */
+let small, loading;
+/** Fetches the small model, once, when a visitor is about to type, and lets it read the options of the page they are on. It is 13 MB, so not for those who asked to save data. */
+export function wake(app, page) {
+  if (navigator.connection?.saveData) return;
+  loading ??= loadSmall('/small.bin').then(async m => { const catalog = openPage(catalogs[app], page); await readAhead({ catalog, tree: resolve(catalog, []).tree }, m); small = m; }).catch(e => { console.error(e); loading = undefined; });
+}
+
+/** Works out what a request means: here if possible, and otherwise by asking functions/api/ask.js. `app` names the catalog. Errors carry a sentence for the visitor. */
 export async function ask(app, { text, deltas, last, version, page }) {
-  const t0 = performance.now(), r = await fetch(`/api/ask?app=${app}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, deltas, last, version, page }) }).catch(() => null);
+  const t0 = performance.now(), catalog = openPage(catalogs[app], page), took = () => Math.max(1, Math.round(performance.now() - t0));
+  const own = await trySmall({ text, catalog, tree: resolve(catalog, deltas).tree, last, place: 'start' }, small);
+  if (own) return { ...own, here: true, ms: took() };
+  const r = await fetch(`/api/ask?app=${app}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, deltas, last, version, page }) }).catch(() => null);
   const out = await r?.json().catch(() => null);
   if (!r?.ok || !out?.kind) throw Error(out?.error ?? 'That didn\'t go through. Try asking again.');
-  return { ...out, ms: Math.round(performance.now() - t0) };
+  return { ...out, ms: took() };
 }
 /** Ids of the widgets a change touched, so "make that bigger" has something to mean, and it can be pointed out. */
 export const touched = ops => [...new Set(ops.flatMap(op => 'id' in op && op.op !== 'remove' ? [op.id] : op.op === 'pin' || op.op === 'unpin' ? ['sidebar'] : []))];
