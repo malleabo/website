@@ -14,17 +14,21 @@ Without an API key the demo still answers plain requests with its in-browser mod
 
 ## Deploy
 
-Once per Cloudflare account:
+The Pages project `malleabo` and the D1 database `malleabo-website` are in the metalcraft Cloudflare account. If your login covers several accounts, tell wrangler which one:
 
 ```sh
 npx wrangler login
-npx wrangler d1 create malleabo-website   # put the printed id in wrangler.jsonc
-npx wrangler d1 migrations apply malleabo-website --remote
-npx wrangler pages project create malleabo --production-branch main
-npx wrangler pages secret put ANTHROPIC_API_KEY
+export CLOUDFLARE_ACCOUNT_ID=1cc021af82ab04e7369575dabe320139
+npm run deploy
 ```
 
-Then `npm run deploy`, and add malleabo.com under the project's custom domains.
+After adding a file to `migrations/`, run `npx wrangler d1 migrations apply malleabo-website --remote` before deploying.
+
+The large model needs its key set once, followed by a deploy:
+
+```sh
+npx wrangler pages secret put ANTHROPIC_API_KEY
+```
 
 ## Large-model limits
 

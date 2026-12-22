@@ -13,8 +13,7 @@
     {
       "binding": "DB",
       "database_name": "malleabo-website",
-      // Printed by `npx wrangler d1 create malleabo-website`. Local dev works without it.
-      "database_id": "set-me-before-deploying"
+      "database_id": "9419fe87-909b-4434-8ea2-f365123c8b6e"
     }
   ]
 }

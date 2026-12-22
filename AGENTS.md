@@ -26,7 +26,7 @@ Read this and `README.md` before changing anything. Owner: Andrew (GitHub `ether
 ## Known gaps
 
 - The large-model path has only been tested against a stand-in for the API, not the real one.
-- `database_id` in `wrangler.jsonc` must be filled in before the first deploy.
+- malleabo.com is registered in a different Cloudflare account (noblevida) and has to move to metalcraft before Pages can serve the bare domain. Cloudflare allows that once a domain is more than 10 days old; it was registered 2026-12-22 UTC.
 - The site draws widgets in plain JavaScript, not with `@malleabo/react`.
 - The small model knows this demo shop only. On 60 hand-written phrasings at a 0.8 cutoff it got 34 right, passed 24 on and got 2 wrong. The cutoff was chosen on that same set, so treat the result as optimistic.
 
