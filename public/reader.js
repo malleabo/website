@@ -80,8 +80,9 @@ export function reader(buffer) {
   const lines = texts => { const all = texts.map(t => unit(linear(encode(t), 'entry'))), out = new Float32Array(all.length * all[0].length); all.forEach((v, i) => out.set(v, i * v.length)); return out; };
 
   /** What a request means for a catalog: { action, widget, props, p }. `widget` is "it" when the user points without naming. */
-  function understand(text, catalog = H.catalog, entries = T.lines) {
-    const h = encode(text), match = (name, scale) => { const q = unit(linear(h, name)), n = q.length, m = Array.from({ length: entries.length / n }, (_, l) => { let s = 0; for (let i = 0; i < n; i++) s += q[i] * entries[l * n + i]; return s * Math.exp(scale); });
+  const understand = (text, catalog = H.catalog, entries = T.lines) => decide(encode(text), text, catalog, entries);
+  function decide(h, text, catalog, entries) {
+    const match = (name, scale) => { const q = unit(linear(h, name)), n = q.length, m = Array.from({ length: entries.length / n }, (_, l) => { let s = 0; for (let i = 0; i < n; i++) s += q[i] * entries[l * n + i]; return s * Math.exp(scale); });
       for (const [line, phrase] of catalog.alias) m[line] = Math.max(m[line], m[phrase]); // a line scores as well as its best manifest phrase
       return m; };
     const W = match('ask_widget', H.scale[0]), V = match('ask_value', H.scale[1]), pa = softmax([...linear(h, 'action')]), found = (text.match(/\d+/g) ?? []).map(Number);
@@ -108,5 +109,35 @@ export function reader(buffer) {
     } else if (action === 'change') for (const c of picks) for (const [prop, v] of Object.entries(c)) if (v.value !== undefined && !(prop in props)) props[prop] = v.value;
     return { action: refuse >= pAct * (1 - unknown) || k === it && action === 'add' ? 'other' : action, widget: k === it ? 'it' : catalog.names[k], props, p: pAct * p };
   }
-  return { understand, lines, cut: H.cut, catalog: H.catalog, encoded: T.lines };
+  /**
+   * The same model for someone who may have less: pass the manifest from your server. Nothing is retrained.
+   * It then treats the rest as things this app doesn't have. A widget the manifest doesn't list is left out.
+   * A request is refused if any part of it isn't allowed: asked for revenue, it never offers orders instead.
+   */
+  function restrict(grants, from = H.catalog, entries = T.lines) {
+    const width = entries.length / from.texts.length, kept = [], place = new Map(), keep = i => { if (!place.has(i)) { place.set(i, kept.length); kept.push(i); } return place.get(i); };
+    const catalog = { names: [], widget: [], props: [], alias: [] };
+    from.names.forEach((name, w) => {
+      const grant = Object.hasOwn(grants ?? {}, name) && grants[name];
+      if (!grant || grant !== true && typeof grant !== 'object' || Object.keys(grant).some(p => !Object.hasOwn(from.props[w], p))) return;
+      const left = Object.entries(from.props[w]).map(([prop, [kind, at, spec]]) => {
+        const limit = grant === true || !Object.hasOwn(grant, prop) ? true : grant[prop];
+        if (kind === 'range') { const span = limit === true ? spec : [Math.max(spec[0], limit?.min), Math.min(spec[1], limit?.max)]; return span[0] <= span[1] && [prop, kind, [at], span]; }
+        const ok = spec.map((_, i) => i).filter(i => limit === true || Array.isArray(limit) && limit.some(v => String(v) === spec[i]));
+        return ok.length > 0 && [prop, kind, ok.map(i => at + i), ok.map(i => spec[i])];
+      });
+      if (left.includes(false)) return;
+      catalog.names.push(name); catalog.widget.push(keep(from.widget[w]));
+      catalog.props.push(Object.fromEntries(left.map(([prop, kind, at, spec]) => [prop, [kind, at.map(keep)[0], spec]])));
+    });
+    for (const [line, phrase] of from.alias) if (place.has(line)) catalog.alias.push([place.get(line), keep(phrase)]);
+    catalog.texts = kept.map(i => from.texts[i]);
+    const encoded = new Float32Array(kept.length * width); kept.forEach((i, n) => encoded.set(entries.subarray(i * width, (i + 1) * width), n * width));
+    const within = text => {
+      const h = encode(text), asked = decide(h, text, H.catalog, T.lines), may = decide(h, text, catalog, encoded);
+      return Object.entries(asked.props).some(([prop, value]) => may.props[prop] !== value) ? { ...may, action: 'other' } : may;
+    };
+    return { understand: within, restrict: more => restrict(more, catalog, encoded), cut: H.cut, catalog, encoded };
+  }
+  return { understand, restrict, lines, cut: H.cut, catalog: H.catalog, encoded: T.lines };
 }

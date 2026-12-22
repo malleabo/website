@@ -155,7 +155,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 </style>
 <div id="d-top"><nav><b><a href="#home">Malleabo</a></b><a href="#demo">Before and after</a></nav></div>
 <div id="d-wrap">
-<div id="d-nav" role="navigation" aria-label="Docs"><a href="#start">Overview</a><a href="#install">Install</a><a href="#deltas">Deltas</a><a href="#catalog">Catalog</a><a href="#react">React</a><a href="#saving">Saving</a><a href="#models">Models</a><a href="#releases">Releases</a><a href="#rollout">Rollout</a></div>
+<div id="d-nav" role="navigation" aria-label="Docs"><a href="#start">Overview</a><a href="#install">Install</a><a href="#deltas">Deltas</a><a href="#catalog">Catalog</a><a href="#react">React</a><a href="#saving">Saving</a><a href="#access">Access</a><a href="#models">Models</a><a href="#releases">Releases</a><a href="#rollout">Rollout</a></div>
 <div id="d-main">
 
 <section id="start"><h1>Malleabo docs</h1>
@@ -193,10 +193,20 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 <h3>In another language</h3>
 <p>Any backend can store edits. It keeps a list of JSON deltas per user and answers those four requests. It doesn't have to know your catalog, because the browser checks saved edits again when it loads them. The full description is <code>docs/save-api.md</code> in the framework repo.</p></section>
 
+<section id="access"><h2>Access</h2>
+<p>Different users may have different widgets, or different values of one widget. Write that once, on your server:</p>
+<div class="code"><span>access.ts</span><pre tabindex="0">export const access = defineAccess(catalog, (user) => ({
+  Orders: true,
+  Payroll: user.role === "finance",
+  Kpi: { metric: user.role === "packer" ? ["orders", "refunds"] : true },
+}));</pre></div>
+<table><tr><th>Call</th><th>What it does</th></tr><tr><td><code>access.manifest(user)</code></td><td>Lists what this user may have. The browser follows it for the starting screen, saved edits, tools and the embedded model.</td></tr><tr><td><code>access.allows(user, "Kpi", { metric })</code></td><td>Says yes or no in your data endpoint. <b>This check is the lock.</b> Everything in a browser can be changed by the person using it.</td></tr></table>
+<p>A widget the rule doesn't mention is not allowed. If someone loses access, their saved edits are kept and return when access does. Limit every widget that shows the same data: hiding revenue in one chart doesn't hide it in another.</p></section>
+
 <section id="models"><h2>Models</h2>
 <p>Bring any model that can call tools. <code>patchTool</code> is the only tool it needs to change the screen, and it works under the same catalog rules as everyone else.</p>
 <h3>Trained for your app</h3>
-<p>The demo runs a model trained for this one shop, inside your browser. It is a 7 MB file and about 150 lines of JavaScript, answers in a fraction of a second, and never sends your words anywhere. When it isn't sure, it asks instead of guessing.</p>
+<p>The demo runs a model trained for this one shop, inside your browser. It is a 7 MB file and about 150 lines of JavaScript, answers in a fraction of a second, and never sends your words anywhere. When it isn't sure, it asks instead of guessing. Give it a user's access manifest and it refuses everything else, with no retraining.</p>
 <p>We tested it on 170 phrasings kept out of training. Of the 146 it could act on, it got 128 right. It got 3 wrong and asked or declined on the rest. An AI wrote the test phrasings, so real users may surprise it more.</p>
 <p id="last" aria-live="polite">Ask the home page demo something, and this line will show how long it took.</p></section>
 
