@@ -49,45 +49,24 @@ export function surface(grid, frame = grid) {
 setInterval(() => { if (!document.hidden) document.querySelectorAll('[data-live]').forEach(e => { e.textContent = Math.max(12, Math.min(38, +e.textContent + Math.round(Math.random() * 4 - 2))); }); }, 2200);
 
 /** Asks functions/api/ask.js what a request means. `app` names the catalog. Errors carry a sentence for the visitor. */
-export async function ask(app, { text, deltas, last, version }, live = false) {
-  const r = await fetch(`/api/ask?app=${app}${live ? '&live' : ''}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, deltas, last, version }) }).catch(() => null);
+export async function ask(app, { text, deltas, last, version }) {
+  const t0 = performance.now(), r = await fetch(`/api/ask?app=${app}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, deltas, last, version }) }).catch(() => null);
   const out = await r?.json().catch(() => null);
   if (!r?.ok || !out?.kind) throw Error(out?.error ?? 'That didn\'t go through. Try asking again.');
-  return out;
+  return { ...out, ms: Math.round(performance.now() - t0) };
 }
 /** Ids of the widgets a change touched, so "make that bigger" has something to mean. */
 export const touched = ops => [...new Set(ops.flatMap(op => op.op === 'density' || op.op === 'setting' || op.op === 'remove' ? [] : [op.id]))];
 
-/**
- * Watches a text box and asks what each pause in typing would do. `context()` gives the deltas and so on, `show`
- * gets an outcome or null. Returns `answer(text)`, which reuses what the preview already found out.
- */
-export function listen(input, app, context, show) {
-  let turn = 0, timer = 0, heard = null, off = false;
-  const answer = (text, live) => {
-    const c = context(), key = JSON.stringify([app(), text, c.deltas]);
-    if (heard?.key !== key) { const t0 = performance.now(), mine = heard = { key, out: ask(app(), { text, ...c }, live).then(o => ({ ...o, ms: Math.round(performance.now() - t0) })) }; mine.out.catch(() => { if (heard === mine) heard = null; }); }
-    return heard.out;
-  };
-  const drop = () => { turn++; clearTimeout(timer); };
-  const typed = () => {
-    drop(); const mine = turn, text = input.value.trim();
-    if (text.length < 4 || off) return show(null);
-    timer = setTimeout(() => answer(text, true).then(o => { if (mine === turn) show(o); }, () => { off = true; setTimeout(() => off = false, 20000); if (mine === turn) show(null); }), 260); // after an error, leave previews for a while
-  };
-  input.addEventListener('input', typed);
-  return { answer: text => { drop(); return answer(text, false); }, typed, drop };
-}
-
 /** Adds a microphone where the browser can turn speech into text. The words land in the box as they are spoken. */
-export function voice(button, input, begin, typed, done) {
+export function voice(button, input, begin, done) {
   const Speech = window.SpeechRecognition ?? window.webkitSpeechRecognition; if (!Speech) return;
   button.hidden = false; let on = null;
   button.onclick = () => {
     if (on) return on.stop();
     begin();
     on = new Speech(); on.interimResults = true; on.lang = 'en-US'; button.setAttribute('aria-pressed', 'true'); let final = false;
-    on.onresult = e => { input.value = [...e.results].map(r => r[0].transcript).join(''); final = e.results[e.results.length - 1].isFinal; typed(); };
+    on.onresult = e => { input.value = [...e.results].map(r => r[0].transcript).join(''); final = e.results[e.results.length - 1].isFinal; };
     on.onend = () => { on = null; button.setAttribute('aria-pressed', 'false'); if (final) done(input.value); };
     on.onerror = e => { if (e.error === 'not-allowed') button.hidden = true; };
     on.start();

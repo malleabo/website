@@ -27,19 +27,18 @@ function how(questions, answers) {
 }
 
 export async function onRequestPost({ request, env, waitUntil }) {
-  const { searchParams } = new URL(request.url), app = searchParams.get('app'), live = searchParams.has('live');
+  const { searchParams } = new URL(request.url), app = searchParams.get('app');
   if (!Object.hasOwn(catalogs, app)) return Response.json({ error: 'No such demo.' }, { status: 404 });
   const day = new Date().toISOString().slice(0, 10), who = visitor(request), model = clef(env.AI), store = globalThis.caches?.default;
   let stopped = null, first = null, calls = 0;
-  /** Asks the model, unless exactly this was asked before. Previews may use only part of the budget, so that pressing Enter still works. */
+  /** Asks the model, unless exactly this was asked before. */
   const decide = async (state, questions) => {
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([state, questions])));
     const key = new Request('https://answers.malleabo/' + [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join(''));
     let answers = await store?.match(key).then(r => r?.json());
     if (!answers) {
-      const part = live ? .7 : 1;
-      if (!await take(env.DB, day, 'visitor:' + who, Number(env.DAILY_PER_VISITOR) * part)) { stopped = 'limit'; throw Error('visitor limit'); }
-      if (!await take(env.DB, day, 'calls', Number(env.DAILY_CALLS) * part)) { stopped = 'demo'; throw Error('daily limit'); }
+      if (!await take(env.DB, day, 'visitor:' + who, Number(env.DAILY_PER_VISITOR))) { stopped = 'limit'; throw Error('visitor limit'); }
+      if (!await take(env.DB, day, 'calls', Number(env.DAILY_CALLS))) { stopped = 'demo'; throw Error('daily limit'); }
       try { answers = await model(state, questions); } catch (e) { if (/daily free allocation/i.test(e.message)) stopped = 'demo'; throw e; }
       calls++;
       if (store) waitUntil(store.put(key, Response.json(answers, { headers: { 'cache-control': 'max-age=86400' } })));

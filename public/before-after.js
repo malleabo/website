@@ -1,7 +1,7 @@
 /* One shop dashboard, before and after Malleabo. The "before" screen is the catalog's base UI. */
 import { propose, resolve } from './core.js';
 import { catalogs, reply as say } from './shop.js';
-import { esc, listen, surface, touched } from './ui.js';
+import { ask as send, esc, surface, touched } from './ui.js';
 const $ = i => document.getElementById(i);
 
 const catalog = catalogs[1];
@@ -33,22 +33,22 @@ let redraw = () => {};
 /** Opens the page on one person's screen. */
 export function show(id) { if (busy) return; after = true; who = id; reply = ''; guesses = []; last = []; redraw(); }
 
-let after = false, who = 'pack', edits = fresh(), reply = '', guesses = [], last = [], busy = false, count = 0, draft = null;
+let after = false, who = 'pack', edits = fresh(), reply = '', guesses = [], last = [], busy = false, count = 0;
 export function start() {
-  const paint = surface($('b-grid'), $('b-app')), ear = listen($('b-q'), () => 1, () => ({ deltas: edits[who], last, version: 1 }), out => { draft = out; render(); });
+  const paint = surface($('b-grid'), $('b-app'));
   const render = () => {
-    let { tree } = resolve(catalog, after ? edits[who] : []); const live = after && draft?.kind === 'do' && draft.ops.length; if (live) try { tree = propose(catalog, edits[who], draft.ops); } catch {}
+    const { tree } = resolve(catalog, after ? edits[who] : []);
     $('b-app').classList.toggle('after', after);
     document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.tab === 'after') === after));
     document.querySelectorAll('[data-who]').forEach(b => b.setAttribute('aria-pressed', b.dataset.who === who));
     for (const id of ['b-who', 'b-ask', 'b-asks']) $(id).hidden = !after;
-    $('b-say').textContent = after ? live ? say(draft, tree.settings) + ' Press Enter to keep it.' : reply || intro[who] : 'Everyone gets the same nine widgets, whatever their job is.';
+    $('b-say').textContent = after ? reply || intro[who] : 'Everyone gets the same nine widgets, whatever their job is.';
     $('b-guess').innerHTML = after ? guesses.map((g, i) => `<button type="button" class="guess" data-g="${i}">${esc(g.label)}</button>`).join('') : ''; $('b-go').disabled = busy;
     $('b-asks').innerHTML = edits[who].length ? '<b>Requests behind this screen</b>' + edits[who].map(d => `<label><input type="checkbox" id="b-${esc(d.id)}" data-d="${esc(d.id)}"${d.off ? '' : ' checked'}>${esc(d.why)}</label>`).join('') + '<button type="button" id="b-reset">Reset</button>' : '';
-    paint(tree, live ? touched(draft.ops) : []);
+    paint(tree, after ? last : []);
   };
   const commit = (ops, why) => { const tree = propose(catalog, edits[who], ops); edits[who].push({ id: 'x' + ++count, base: 1, why: String(why || 'Change').slice(0, 90), ops }); render(); return tree; };
-  const pick = id => { if (busy) return; who = id; reply = ''; guesses = []; last = []; draft = null; ear.drop(); $('b-q').value = ''; render(); };
+  const pick = id => { if (busy) return; who = id; reply = ''; guesses = []; last = []; $('b-q').value = ''; render(); };
 
   $('b-who').innerHTML = Object.entries(people).map(([id, [label]]) => `<button type="button" data-who="${id}">${label}</button>`).join('');
   $('b-who').onclick = e => e.target.dataset.who && pick(e.target.dataset.who);
@@ -59,13 +59,13 @@ export function start() {
   let asked = '';
   const ask = async q => {
     if (!(q = q.trim()) || busy) return; guesses = []; asked = q;
-    busy = true; if (!draft) { reply = 'Thinking...'; render(); }
+    busy = true; reply = 'Thinking...'; render();
     try {
-      const out = await ear.answer(q);
+      const out = await send('1', { text: q, deltas: edits[who], last, version: 1 });
       guesses = out.options ?? []; reply = say(out, resolve(catalog, edits[who]).tree.settings);
-      draft = null; if (out.kind === 'do') apply(out, q);
+      if (out.kind === 'do') apply(out, q);
     } catch (e) { reply = e.message; }
-    busy = false; draft = null; $('b-q').value = ''; render();
+    busy = false; $('b-q').value = ''; render();
   };
   $('b-ask').onsubmit = e => { e.preventDefault(); ask($('b-q').value); };
   $('b-guess').onclick = e => { const g = guesses[e.target.dataset.g]; if (!g || busy) return; guesses = []; reply = say({ kind: 'do', ...g }); apply(g, asked); render(); };

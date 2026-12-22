@@ -47,13 +47,12 @@ test('refuses unknown demos and bad input without spending anything', async () =
   assert.equal(calls, 0);
 });
 
-test('stops at the daily limits, and previews stop earlier', async () => {
-  env.DAILY_PER_VISITOR = '4'; env.DAILY_CALLS = '5'; picks = { intent: 'other' };
-  const from = async (ip, app = '1') => (await post(app, {}, ip)).status;
-  assert.deepEqual([await from('2001:db8:1:2:a::1'), await from('2001:db8:1:2:b::9', '1&live'), await from('2001:db8:1:2::3', '1&live'), await from('2001:db8:1:2::3', '1&live')], [200, 200, 200, 429]);
-  assert.deepEqual([await from('2001:db8:1:2::3'), await from('2001:db8:1:2::3')], [200, 429]);
+test('stops at the daily limits', async () => {
+  env.DAILY_PER_VISITOR = '2'; env.DAILY_CALLS = '3'; picks = { intent: 'other' };
+  const from = async ip => (await post('1', {}, ip)).status;
+  assert.deepEqual([await from('2001:db8:1:2:a::1'), await from('2001:db8:1:2:b::9'), await from('2001:db8:1:2::3')], [200, 200, 429]);
   assert.deepEqual([await from('198.51.100.1'), await from('198.51.100.2')], [200, 503]);
-  assert.equal(calls, 5);
+  assert.equal(calls, 3);
 });
 
 test('the same question on the same screen is only asked once', async () => {
@@ -69,10 +68,7 @@ test('the same question on the same screen is only asked once', async () => {
 test('the tour is made of edits that fit, one after the other', async () => {
   const deltas = [], { default: tour } = await import('../public/tour.js');
   assert.ok(tour.length >= 5);
-  for (const { text, steps } of tour) {
-    for (const { at, out } of steps) { assert.ok(at <= text.length); propose(catalogs[1], deltas, out.ops); }
-    assert.equal(steps.at(-1).at, text.length); deltas.push({ id: text, base: 1, why: text, ops: steps.at(-1).out.ops });
-  }
+  for (const { text, out } of tour) { propose(catalogs[1], deltas, out.ops); deltas.push({ id: text, base: 1, why: text, ops: out.ops }); }
 });
 
 test('the limits are strings, because Pages drops numbers when it deploys', () => {
