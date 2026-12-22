@@ -10,7 +10,9 @@ Read this and `README.md` before changing anything. Owner: Andrew (GitHub `ether
 | `public/shop.js` | Sample data, catalogs, widget drawing and the demo's replies. The server imports it too, so it must load without a DOM. |
 | `functions/api/ask.js` | Works out requests with Clef-flash, within daily limits |
 | `migrations/` | D1 schema for those limits |
-| `public/ui.js` | Shared tree drawing and the call to `/api/ask` |
+| `public/ui.js` | Shared tree drawing, previews while typing, speech, and the call to `/api/ask` |
+| `public/home.js` | The home page demo and its tour |
+| `public/tour.js` | Recorded answers for the tour. Made by `npm run record`. |
 | `public/before-after.js` | The before-and-after view |
 | `public/wind.js` | Hero animation |
 

@@ -164,6 +164,8 @@ h1{font-size:clamp(36px,5vw,60px);line-height:1.02;letter-spacing:-.03em;text-wr
 .code{position:relative;color:#fff;margin-top:16px}.code pre{margin:0;background:var(--ink);border-radius:16px;padding:50px 20px 20px;overflow-x:auto;font:14px/1.65 ui-monospace,Menlo,monospace}
 .code button{position:absolute;top:4px;right:8px;padding:0 12px;font-weight:600;font-size:15px}.code span{position:absolute;top:14px;left:20px;font-size:14px;color:#9dbbff}
 #b-steps{list-style:none;padding:0;margin:0}
+#flow{display:block;width:100%;margin-top:18px;font-size:15px}#flow text{text-anchor:middle;fill:var(--ink);font-weight:600}#flow .sm{font-size:13px;font-weight:400;fill:var(--mute)}#flow g rect{fill:#fff;stroke:var(--sky);stroke-width:1.5}#flow .own rect{fill:#eceef3;stroke:#9aa5bf}#flow .zone rect{fill:var(--pale);stroke:none}#flow .zone text{text-anchor:start;font-size:14px;fill:var(--mute)}#flow .rule{font-size:13.5px;fill:var(--deep)}#flow .arrow path{fill:none;stroke:var(--ink);stroke-width:1.5;marker-end:url(#tip)}
+@media(max-width:700px){#flow{width:760px;max-width:none}.scroll{overflow-x:auto}}
 .seg{display:inline-flex;background:var(--pale);border-radius:24px;padding:4px;margin:18px 0}.seg button{border-radius:20px;padding:0 18px;font-weight:600}.seg [aria-pressed=true]{background:var(--sky);color:#fff}
 #log{display:grid;gap:10px}.d{background:var(--pale);border-radius:14px;padding:8px 16px 14px}.d label{display:flex;gap:12px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}.d input{width:22px;height:22px;accent-color:var(--sky);flex:none}
 .d code{display:block;font:14px/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}.d.off code{opacity:.45}#d-main .bad{background:var(--ink);color:#fff;border-radius:10px;padding:8px 12px;font-size:15px;max-width:none}
@@ -178,13 +180,24 @@ h1{font-size:clamp(36px,5vw,60px);line-height:1.02;letter-spacing:-.03em;text-wr
 <section id="start"><h1>Malleabo docs</h1>
 <p>Malleabo lets each user reshape your app by asking. You list the widgets they can use. Their changes are saved as small JSON deltas and replayed over your own screen every time it loads.</p>
 <p id="d-note">Early preview. The API will change, and the packages aren't on npm yet, so the install command will work at launch.</p>
-<table><tr><th>Package</th><th>What it does</th></tr><tr><td><code>core</code></td><td>Deltas, replay, release checks and the API handler. No dependencies.</td></tr><tr><td><code>react</code></td><td>The widget wrapper, the hook and the renderer.</td></tr><tr><td><code>ai</code></td><td>Turns what a user types into changes, with a decision model.</td></tr><tr><td><code>postgres</code></td><td>Delta storage in your own database.</td></tr></table></section>
+<h3>How it fits together</h3>
+<div class="scroll" tabindex="0" role="group" aria-label="Diagram"><svg id="flow" viewBox="0 0 760 330" role="img" aria-label="The browser sends typed requests to your ask route, which puts multiple-choice questions to a decision model. Edits go to your save route and your database. One access rule guards both routes and your data endpoints."><defs><marker id="tip" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0l8 4-8 4z" fill="#0a1f5c"/></marker></defs><g class="zone"><rect x="1" y="26" width="226" height="303" rx="16"/><rect x="267" y="26" width="246" height="303" rx="16"/><text x="16" y="16">Browser</text><text x="282" y="16">Your server</text></g><g class=""><rect x="20" y="46" width="188" height="54" rx="10"/><text x="114.0" y="70.0">AskBar</text><text class="sm" x="114.0" y="88.0">the user types</text></g><g class=""><rect x="20" y="138" width="188" height="54" rx="10"/><text x="114.0" y="162.0">useMalleabo</text><text class="sm" x="114.0" y="180.0">previews and saves</text></g><g class="own"><rect x="20" y="254" width="188" height="54" rx="10"/><text x="114.0" y="278.0">Your components</text><text class="sm" x="114.0" y="296.0">drawn by Surface</text></g><g class=""><rect x="290" y="46" width="200" height="54" rx="10"/><text x="390.0" y="70.0">/api/ask</text><text class="sm" x="390.0" y="88.0">writes the questions</text></g><g class=""><rect x="290" y="138" width="200" height="54" rx="10"/><text x="390.0" y="162.0">/api/malleabo</text><text class="sm" x="390.0" y="180.0">checks and saves edits</text></g><g class="own"><rect x="290" y="254" width="200" height="54" rx="10"/><text x="390.0" y="286.0">Your data endpoints</text></g><g class=""><rect x="570" y="46" width="180" height="54" rx="10"/><text x="660.0" y="70.0">Decision model</text><text class="sm" x="660.0" y="88.0">picks the answers</text></g><g class="own"><rect x="570" y="138" width="180" height="54" rx="10"/><text x="660.0" y="170.0">Your database</text></g><g class="arrow"><path d="M114 100v34"/><path d="M114 192v58"/><path d="M208 154C250 154 245 76 286 76"/><path d="M208 168h78"/><path d="M208 281h78"/><path d="M490 73h76"/><path d="M490 165h76"/></g><text class="rule" x="390" y="228">One access rule guards all three</text></svg></div>
+<p>Gray boxes are what you have today. They stay as they are, except that your data endpoints check the access rule.</p>
+<h3>What you add to your code</h3>
+<div class="code"><span>Files</span><pre tabindex="0">src/
+  widgets.tsx      your components, unchanged
+  catalog.tsx      1. what users may have and change
+  Dashboard.tsx    2. draws the screen, with a box to type in
+server/
+  app.ts           3. two routes, and 5. a check on your data
+  access.ts        4. who may have what</pre></div>
+<p>Steps 1 and 2 are enough to try it. The framework repo has this as a small app you can run without any account.</p></section>
 
-<section id="install"><h2>Install</h2><p>Start with one screen and about ten read-only widgets, even if you have a hundred.</p><ol id="b-steps"></ol></section>
+<section id="install"><h2>Install</h2><p>Start with one screen and about ten widgets that only show things, even if you have a hundred.</p><ol id="b-steps"></ol></section>
 
 <section id="deltas"><h2>Deltas</h2>
 <p>A delta is one saved request: a label, the catalog version it was written for, and a list of ops. The finished screen is never stored.</p>
-<table><tr><th>Op</th><th>What it does</th></tr><tr><td><code>insert</code></td><td>Adds a widget. Takes <code>id</code> and <code>type</code>, and optionally <code>props</code>, <code>size</code> and <code>after</code>.</td></tr><tr><td><code>set</code></td><td>Changes one prop, or the <code>title</code>.</td></tr><tr><td><code>resize</code></td><td>Makes a widget <code>s</code>, <code>m</code> or <code>l</code>.</td></tr><tr><td><code>move</code></td><td>Puts a widget after another one, at <code>"start"</code>, or at the end if <code>after</code> is left out.</td></tr><tr><td><code>remove</code></td><td>Takes a widget off the screen.</td></tr><tr><td><code>density</code></td><td>Switches between <code>comfortable</code> and <code>compact</code>.</td></tr></table>
+<table><tr><th>Op</th><th>What it does</th></tr><tr><td><code>insert</code></td><td>Adds a widget. Takes <code>id</code> and <code>type</code>, and optionally <code>props</code>, <code>size</code> and <code>after</code>.</td></tr><tr><td><code>set</code></td><td>Changes one prop, or the <code>title</code>.</td></tr><tr><td><code>resize</code></td><td>Makes a widget <code>s</code>, <code>m</code> or <code>l</code>.</td></tr><tr><td><code>move</code></td><td>Puts a widget after another one, at <code>"start"</code>, or at the end if <code>after</code> is left out.</td></tr><tr><td><code>remove</code></td><td>Takes a widget off the screen.</td></tr><tr><td><code>density</code></td><td>Switches between <code>comfortable</code> and <code>compact</code>.</td></tr><tr><td><code>setting</code></td><td>Changes something about the whole page, such as its theme.</td></tr></table>
 <h3>Your deltas from the home page demo</h3>
 <p>Switch one off and the demo changes. Version 2.0 renames the products widget and drops the stock list, so you can see which edits carry over and which are set aside.</p>
 <div class="seg" role="group" aria-label="App version"><button data-v="1">Version 1.0</button><button data-v="2">Version 2.0</button></div>
@@ -193,12 +206,26 @@ h1{font-size:clamp(36px,5vw,60px);line-height:1.02;letter-spacing:-.03em;text-wr
 <section id="catalog"><h2>Catalog</h2>
 <p>The catalog is the boundary. Users and the AI can only place widgets you listed, with values you allowed. Anything else is refused, and a request with one bad op changes nothing.</p>
 <table><tr><th>Prop rule</th><th>Allows</th></tr><tr><td><code>[7, 30, 90]</code></td><td>Any value in the list</td></tr><tr><td><code>{ min: 3, max: 8 }</code></td><td>Whole numbers in the range</td></tr><tr><td><code>{ maxLength: 40 }</code></td><td>Free text up to that length. Treat it as untrusted.</td></tr></table>
-<p>Sizes are <code>s</code>, <code>m</code> and <code>l</code>: 3, 6 and 12 columns of a 12-column grid. Every widget also accepts a <code>title</code> of up to 60 characters. A screen holds 40 widgets unless you set <code>maxWidgets</code>.</p></section>
+<p>Sizes are <code>s</code>, <code>m</code> and <code>l</code>: 3, 6 and 12 columns of a 12-column grid. On a phone, small widgets take half a row and the rest a full one. A screen holds 40 widgets unless you set <code>maxWidgets</code>.</p>
+<h3>Describe widgets for the AI</h3><p>The model goes by your words. In <code>about</code>, say what someone would look here for. In <code>meanings</code>, say what each value shows:</p>
+<div class="code"><span>catalog.tsx</span><pre tabindex="0">Stat: malleable(Stat, {
+  about: "One headline number",
+  sizes: ["s"],
+  props: { metric: ["revenue", "aov"] },
+  meanings: { metric: {
+    revenue: "Money coming in, sales",
+    aov: "How much people spend per order",
+  } },
+})</pre></div>
+<p>Everyone who may have the widget gets its <code>about</code>, but a meaning is only sent for values the user may have. So don't name restricted values in <code>about</code>.</p>
+<h3>Settings for the whole page</h3><p>Add <code>settings: { theme: { about: "color theme", values: ["light", "dark"] } }</code> to the catalog, and "make it dark" works. Read the choice from <code>ui.tree.settings</code>.</p></section>
 
 <section id="react"><h2>React</h2>
-<h3>useMalleabo</h3><p>Pass it <code>catalog</code>, <code>store</code>, <code>app</code>, <code>user</code> and, if you like, <code>enabled</code>. It returns:</p>
-<table><tr><th>Field</th><th>What it is</th></tr><tr><td><code>tree</code></td><td>The screen to draw</td></tr><tr><td><code>ready</code></td><td>True once saved edits have loaded. Your base screen shows until then.</td></tr><tr><td><code>error</code></td><td>Why the last load failed, or <code>null</code></td></tr><tr><td><code>reload()</code></td><td>Loads saved edits again</td></tr><tr><td><code>commit(ops, why)</code></td><td>Checks and saves a change</td></tr><tr><td><code>undo()</code></td><td>Removes the newest change</td></tr><tr><td><code>setOff(id, off)</code></td><td>Switches one change off or on</td></tr><tr><td><code>deltas</code></td><td>The user's saved changes</td></tr><tr><td><code>conflicts</code></td><td>Ops that no longer fit. Show these to the user.</td></tr></table>
-<h3>Surface</h3><p>Draws <code>tree</code> with your <code>components</code>. Values passed in <code>app</code> reach only the widgets that list them as <code>fixed</code>. If one widget crashes, the rest of the page keeps working.</p></section>
+<h3>useMalleabo</h3><p>Pass it <code>catalog</code>, <code>store</code>, <code>app</code>, <code>user</code> and, if you use them, <code>ask</code>, <code>access</code> and <code>enabled</code>. Create the store, <code>ask</code> and <code>access</code> once, outside your component. It returns:</p>
+<table><tr><th>Field</th><th>What it is</th></tr><tr><td><code>tree</code></td><td>The screen to draw, including a preview</td></tr><tr><td><code>ready</code></td><td>True once saved edits and access have loaded</td></tr><tr><td><code>error</code></td><td>Why the last load failed, or <code>null</code>. <code>reload()</code> tries again.</td></tr><tr><td><code>ask(text)</code></td><td>Works out a request, and saves it if it is clear. Returns what happened.</td></tr><tr><td><code>preview(text)</code></td><td>Shows what a request would do while the user types. Saves nothing.</td></tr><tr><td><code>choose(option, text)</code></td><td>Does one of the suggestions</td></tr><tr><td><code>commit(ops, why)</code></td><td>Makes a change from your own buttons or drag and drop</td></tr><tr><td><code>undo()</code></td><td>Removes the newest change</td></tr><tr><td><code>setOff(id, off)</code></td><td>Switches one change off or on</td></tr><tr><td><code>deltas</code></td><td>The user's saved changes</td></tr><tr><td><code>conflicts</code></td><td>Changes that no longer fit. Show these to the user.</td></tr></table>
+<h3>AskBar</h3><p>A box to type in, with previews, suggestions and undo: <code>&lt;AskBar ui={ui} /&gt;</code>. It has no styles of its own. To build your own, call <code>ui.preview</code> on every keystroke and <code>ui.ask</code> on submit, and handle four outcomes:</p>
+<table><tr><th>Outcome</th><th>What to show</th></tr><tr><td><code>do</code></td><td>It is done and saved. Show its <code>label</code>.</td></tr><tr><td><code>ask</code></td><td>Not sure. Show its <code>options</code> as buttons that call <code>ui.choose</code>.</td></tr><tr><td><code>same</code></td><td>The screen was like that already</td></tr><tr><td><code>cant</code></td><td>Your app doesn't have it, it isn't on the screen, or no screen can do it. See <code>reason</code>.</td></tr></table>
+<h3>Surface</h3><p>Draws <code>tree</code> with your <code>components</code> on a grid. Values passed in <code>app</code> reach only the widgets that list them as <code>fixed</code>. If one widget crashes, the rest of the page keeps working.</p></section>
 
 <section id="saving"><h2>Saving</h2>
 <p>The <code>store</code> setting decides where edits are kept. Nothing else in your app changes, but switching later doesn't move edits that are already saved.</p>
@@ -207,12 +234,13 @@ h1{font-size:clamp(36px,5vw,60px);line-height:1.02;letter-spacing:-.03em;text-wr
 <p><code>createHandler</code> serves all four methods from one route. It takes the user from your session and ignores any user the browser names. Your own data endpoints still need their own permission checks: hiding a widget is not access control.</p>
 <table><tr><th>Method</th><th>What it does</th></tr><tr><td><code>GET</code></td><td>Lists the user's deltas</td></tr><tr><td><code>POST</code></td><td>Checks and saves one delta</td></tr><tr><td><code>PATCH</code></td><td>Switches a delta off or on</td></tr><tr><td><code>DELETE</code></td><td>Undoes the newest delta</td></tr></table>
 <table><tr><th>Status</th><th>Meaning</th></tr><tr><td><code>401</code></td><td>No signed-in user</td></tr><tr><td><code>409</code></td><td>Another device saved first. Reload and try again.</td></tr><tr><td><code>422</code></td><td>The change isn't allowed, or the app was updated since the page loaded</td></tr></table>
+<h3>Express and Node</h3><p>The handlers take web <code>Request</code>s, as in Next.js. In Express, Fastify or plain Node, wrap them: <code>app.all("/api/malleabo", toNode(handler))</code>, from <code>@malleabo/core/node</code>. <code>nodeRequest(request)</code> gives you the original request, for <code>req.session</code> or <code>req.user</code>.</p>
 <h3>In another language</h3>
 <p>Any backend can store edits. It keeps a list of JSON deltas per user and answers those four requests. It doesn't have to know your catalog, because the browser checks saved edits again when it loads them. The full description is <code>docs/save-api.md</code> in the framework repo.</p></section>
 
 <section id="access"><h2>Access</h2>
 <p>Different users may have different widgets, or different values of one widget. Write that once, on your server:</p>
-<div class="code"><span>access.ts</span><pre tabindex="0">export const access = defineAccess(catalog, (user) => ({
+<div class="code"><span>access.ts</span><pre tabindex="0">export const access = defineAccess&lt;User>(catalog, (user) => ({
   Orders: true,
   Payroll: user.role === "finance",
   Kpi: { metric: user.role === "packer" ? ["orders", "refunds"] : true },
@@ -224,7 +252,9 @@ h1{font-size:clamp(36px,5vw,60px);line-height:1.02;letter-spacing:-.03em;text-wr
 <p>An app only allows so many changes, so every request is a multiple-choice question. Your catalog, the user's screen and their access become the options. A decision model picks, with a probability for each. Code turns the picks into edits.</p>
 <p>The model writes nothing, so it can't invent a widget. What a user may not have is never on the list. When it isn't sure, the user gets a few suggestions to pick from.</p>
 <table><tr><th>Model</th><th>Call</th></tr><tr><td>Cloudflare Clef</td><td><code>clef(env.AI)</code> or <code>clefApi({ account, token })</code></td></tr><tr><td>TypeSafe Jev</td><td><code>jev({ key })</code></td></tr><tr><td>Google Gemini Decision</td><td><code>gemini({ key })</code></td></tr></table>
-<p>No training is needed. This demo runs on Clef-flash, and what you type here is sent to Cloudflare to be answered. The confidence limits are set for that model, so test them before you use another.</p>
+<p>No training is needed. To build without an account, use <code>matchWords</code>: it stands in for a model, but only matches words. For any other service, pass your own function.</p>
+<p>What users type goes to the model's company, along with the names and descriptions of the widgets they may have. Your data never does. This demo runs on Clef-flash, so what you type here is sent to Cloudflare. A request takes about 1,700 tokens, or $0.07 per 1,000 requests. A preview is a request too.</p>
+<p>The confidence limits were set with Clef-flash, so test them before you use another model.</p>
 <p id="last" aria-live="polite">Ask the home page demo something, and this line will show how long it took.</p></section>
 
 <section id="releases"><h2>Releases</h2>
@@ -275,81 +305,94 @@ document.addEventListener('click', e => { const a = e.target.closest('a[href^="#
 
 function steps() {
   const list = [
-    ['Add the packages', 'Core has no dependencies. React is a peer dependency, so you keep your version.', 'Terminal', `npm install @malleabo/core @malleabo/react \\
+    ["Add the packages", "Core has no dependencies. React is a peer dependency, so you keep your version.", "Terminal", `npm install @malleabo/core @malleabo/react \\
   @malleabo/ai @malleabo/postgres`],
-    ['Wrap a few widgets', 'List what users may change. Props marked fixed come only from your app, and neither users nor the AI see them. The base is your current screen.', 'widgets.ts', `import { catalogFrom, malleable } from "@malleabo/react";
-import { RevenueChart, OrdersTable } from "./your-components";
+    ["Describe your widgets", "Wrap each component once, and list what users may change. The base is your current screen, so nothing looks different on day one. Props marked fixed come only from your app.", "catalog.tsx", `import { catalogFrom, malleable } from "@malleabo/react";
+import { Invoices, Stat } from "./widgets";
 
 export const { catalog, components } = catalogFrom(
   {
     version: 1,
     base: [
-      { id: "revenue", type: "RevenueChart", size: "l" },
-      { id: "orders", type: "OrdersTable" },
+      { id: "revenue", type: "Stat", props: { metric: "revenue" } },
+      { id: "invoices", type: "Invoices" },
     ],
   },
   {
-    RevenueChart: malleable(RevenueChart, {
-      about: "Revenue per day",
-      sizes: ["m", "l"],
-      props: { days: [7, 30, 90] },
-      fixed: ["storeId"],
+    Stat: malleable(Stat, {
+      about: "One headline number",
+      sizes: ["s", "m"],
+      props: { metric: ["revenue", "shipments"] },
+      fixed: ["currency"],
     }),
-    OrdersTable: malleable(OrdersTable, {
-      about: "Recent orders",
+    Invoices: malleable(Invoices, {
+      about: "Bills sent to customers, and who still owes money",
       sizes: ["m", "l"],
-      props: { status: ["all", "unfulfilled"] },
+      props: { status: ["all", "paid", "overdue"] },
     }),
   },
 );`],
-    ['Swap in the surface', 'It draws your base screen, then each user\'s edits on top. This saves edits in the browser, so there is nothing to set up. Tie enabled to a feature flag.', 'Dashboard.tsx', `import { browserStore } from "@malleabo/core";
-import { Surface, useMalleabo } from "@malleabo/react";
+    ["Draw the screen", "Surface replaces the markup that placed your widgets. To try it without a server, use browserStore() from @malleabo/core as the store, and leave out ask.", "Dashboard.tsx", `import { httpAsk } from "@malleabo/ai";
+import { httpStore } from "@malleabo/core/http";
+import { AskBar, Surface, useMalleabo } from "@malleabo/react";
+import { catalog, components } from "./catalog";
 
-const store = browserStore();
+// Create these once, outside the component.
+const store = httpStore("/api/malleabo");
+const ask = httpAsk("/api/ask");
 
-export function Dashboard({ user, storeId, enabled }) {
-  const ui = useMalleabo({
-    catalog, store, app: "shop", user, enabled,
-  });
+export function Dashboard({ user }: { user: string }) {
+  const ui = useMalleabo({ catalog, store, ask, app: "acme", user });
   return (
-    <Surface
-      tree={ui.tree}
-      components={components}
-      app={{ storeId }}
-    />
+    <>
+      <AskBar ui={ui} />
+      <Surface
+        tree={ui.tree}
+        components={components}
+        app={{ currency: "€" }}
+      />
+    </>
   );
 }`],
-    ['Save on your server, if you like', 'Do this when edits should follow the user to other devices. Set store to httpStore("/api/malleabo") from @malleabo/core/http, and add this route. It takes the user from your session and refuses anything outside the catalog. Create the table once with the schema from the postgres package.', 'app/api/malleabo/route.ts', `import { createHandler } from "@malleabo/core/http";
+    ["Add two routes", "One saves edits, the other answers requests. Take the user from your session, and return null when signed out. This is Express. In Next.js, export the handlers from route files instead, without toNode.", "server.ts", `import { clefApi, createAskHandler } from "@malleabo/ai";
+import { createHandler } from "@malleabo/core/http";
+import { nodeRequest, toNode } from "@malleabo/core/node";
 import { postgresStore } from "@malleabo/postgres";
 
-const handle = createHandler({
+const shared = {
   catalog,
-  store: postgresStore(pool),
-  app: "shop",
-  user: async (request) =>
-    (await getSession(request))?.userId ?? null,
-});
+  user: (request) =>
+    nodeRequest(request).session?.userId ?? null,
+};
 
-export {
-  handle as GET, handle as POST,
-  handle as PATCH, handle as DELETE,
-};`],
-    ['Let users ask', 'Add this route, and pass ask: httpAsk("/api/ask") to useMalleabo. Then ui.ask(text) makes the change, or returns suggestions to show.', 'app/api/ask/route.ts', `import { clefApi, createAskHandler } from "@malleabo/ai";
+app.all("/api/malleabo", toNode(createHandler({
+  ...shared, app: "acme", store: postgresStore(pool),
+})));
 
-const handle = createAskHandler({
-  catalog,
-  about: "Dashboard of an online shop",
-  decide: clefApi({ account, token }),
-  user: async (request) =>
-    (await getSession(request))?.userId ?? null,
-});
+app.post("/api/ask", toNode(createAskHandler({
+  ...shared,
+  about: "Dashboard of a small company",
+  decide: clefApi({ account, token }), // or matchWords, to try it out
+  allow: (user) => underDailyLimit(user),
+})));`],
+    ["Say who may have what", "Skip this if everyone may see everything. Otherwise pass access.manifest(user) to both routes, pass httpAccess(\"/api/malleabo\") to useMalleabo, and check the same rule in your data endpoints. That check is what keeps data safe.", "access.ts", `import { defineAccess } from "@malleabo/core";
 
-export { handle as POST };`],
-    ['Check every release', 'Run this in CI. It replays saved edits on the new version and names the users who would lose one.', 'check-release.ts', `import { checkRelease } from "@malleabo/core";
+export const access = defineAccess<User>(catalog, (user) => ({
+  Invoices: user.role === "finance",
+  Stat: {
+    metric: user.role === "finance" ? true : ["shipments"],
+  },
+}));
+
+// in your data endpoint
+if (!access.allows(user, "Stat", { metric })) {
+  return res.status(403).end();
+}`],
+    ["Check every release", "Run this in CI. It replays saved edits on the new version and names the users who would lose one.", "check-release.ts", `import { checkRelease } from "@malleabo/core";
 import { allUsers } from "@malleabo/postgres";
 
 const report = checkRelease(
-  liveCatalog, nextCatalog, await allUsers(pool, "shop"),
+  liveCatalog, nextCatalog, await allUsers(pool, "acme"),
 );
 if (report.broken.length) {
   console.error(report.broken);
