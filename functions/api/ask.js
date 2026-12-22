@@ -16,7 +16,7 @@ function visitor(request) {
   return parts.slice(0, 4).join(':');
 }
 
-const SPENT = { limit: [429, 'You\'ve made a lot of requests today. The demo works again for you after midnight UTC.'], demo: [503, 'This demo has used up its free AI requests for today. It works again after midnight UTC.'] };
+const SPENT = { limit: [429, 'You\'ve made a lot of requests today. The demo works again for you after midnight UTC.'], demo: [503, 'This demo has answered all the requests it can for today. It works again after midnight UTC.'] };
 
 /** The likeliest answers to the main questions, for the "how it decided" panel. */
 function how(questions, answers) {

@@ -22,7 +22,7 @@ npm run deploy
 
 ## The demo's model
 
-`functions/api/ask.js` answers with Clef-flash on Workers AI, through the account's own binding, so there is no key. Calls are counted in D1 to stay inside the free daily allowance: `DAILY_CALLS` and `DAILY_PER_VISITOR` in `wrangler.jsonc`. IP addresses are stored for a day for this. Answers are cached for a day, so repeating a request costs nothing.
+`functions/api/ask.js` answers with Clef-flash on Workers AI, through the account's own binding, so there is no key. Calls are counted in D1 to cap what the demo can cost in a day: `DAILY_CALLS` and `DAILY_PER_VISITOR` in `wrangler.jsonc`. IP addresses are stored for a day for this. Answers are cached for a day, so repeating a request costs nothing.
 
 `npm run dev` uses the real model, and so the same allowance.
 
