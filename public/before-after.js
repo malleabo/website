@@ -35,7 +35,7 @@ export function show(id) { if (busy) return; after = true; who = id; at = 'overv
 
 let after = false, who = 'pack', edits = fresh(), reply = '', guesses = [], last = [], busy = false, count = 0;
 export function start() {
-  let at = 'overview'; const paint = surface($('b-grid'), $('b-app'), ({ open, pin, unpin }) => { if (busy) return; const pinned = open && resolve(view(), after ? edits[who] : []).tree.pills.includes(open); if (after && !pinned) edits[who].push({ id: 'x' + ++count, base: 1, why: (open ? 'Open ' : pin ? 'Add ' : 'Remove ') + (open ?? pin ?? unpin), page: at, ops: [{ op: unpin ? 'unpin' : 'pin', page: open ?? pin ?? unpin }] }); if (open) at = open; reply = ''; render(); }), view = () => openPage(catalogs.before, at);
+  let at = 'overview'; const paint = surface($('b-grid'), $('b-app'), ({ open, pin, unpin, move, after: behind }) => { if (busy) return; if (move) { edits[who].push({ id: 'x' + ++count, base: 1, why: 'Move ' + move, page: at, ops: [{ op: 'pin', page: move, after: behind }] }); reply = ''; return render(); } const pinned = open && resolve(view(), after ? edits[who] : []).tree.pills.includes(open); if (after && !pinned) edits[who].push({ id: 'x' + ++count, base: 1, why: (open ? 'Open ' : pin ? 'Add ' : 'Remove ') + (open ?? pin ?? unpin), page: at, ops: [{ op: unpin ? 'unpin' : 'pin', page: open ?? pin ?? unpin }] }); if (open) at = open; reply = ''; render(); }), view = () => openPage(catalogs.before, at);
   const render = () => {
     const { tree } = resolve(view(), after ? edits[who] : []);
     $('b-app').classList.toggle('after', after);

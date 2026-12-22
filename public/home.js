@@ -61,11 +61,12 @@ function undo() {
   if (d.ops.some(op => changesPage(catalog(), now().tree, op) || op.op === 'pin' && op.page === S.page)) S.page = d.page; // back to where it was made
   said = 'Undone.'; S.last = glow = [];
 }
-/** A click in the sidebar. */
-function click({ open, pin, unpin }) {
-  stop(); if (busy) return; options = []; glow = []; how = null;
-  const page = open ?? pin ?? unpin, { name, pinned, movable } = listPages(catalog(), now().tree).find(p => p.id === page);
+/** A click in the sidebar, or a pill that was dragged. */
+function click({ open, pin, unpin, move, after }) {
+  const touring = !!tour; stop(); if (busy || move && touring) return; options = []; glow = []; how = null;
+  const page = open ?? pin ?? unpin ?? move, all = listPages(catalog(), now().tree), { name, pinned, movable } = all.find(p => p.id === page);
   if (open && (pinned || !movable)) { S.page = open; said = ''; } // opening a page also gives it its pill
+  else if (move) apply({ kind: 'do', label: after === 'start' ? `Move ${name} to the top of the sidebar` : `Move ${name} below ${all.find(p => p.id === after).name}`, ops: [{ op: 'pin', page, after }] }, `Move ${name}`);
   else apply({ kind: 'do', label: open ? `Open ${name}` : pin ? `Add ${name} to the sidebar` : `Take ${name} out of the sidebar`, ops: [{ op: unpin ? 'unpin' : 'pin', page }], go: open }, `${open ? 'Open' : pin ? 'Add' : 'Remove'} ${name}`);
   save(); render();
 }

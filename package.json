@@ -7,7 +7,7 @@
     "dev": "wrangler d1 migrations apply malleabo-website --local && wrangler pages dev",
     "test": "node --test",
     "deploy": "wrangler pages deploy",
-    "sync": "npm --prefix ../malleabo run build && cp ../malleabo/packages/core/dist/index.js public/core.js && node lib/sync.js",
+    "sync": "npm --prefix ../malleabo run build && cp ../malleabo/packages/core/dist/index.js public/core.js && cp ../malleabo/packages/core/dist/drag.js public/drag.js && node lib/sync.js",
     "record": "node lib/record.js"
   },
   "devDependencies": {

@@ -1,4 +1,5 @@
 /* Shared by the home page and the before-and-after page: drawing a tree, and asking the model. */
+import { dragList } from './drag.js';
 import { draw, chart } from './shop.js';
 export const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 export const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -19,6 +20,7 @@ export function surface(grid, frame = grid, act = () => {}) {
   const box = document.createElement('div'), side = Object.fromEntries(['top', 'left', 'right'].map(s => { const e = document.createElement('div'); e.className = 'side ' + s; return [s, e]; }));
   box.className = 'frame'; grid.before(box); const mid = document.createElement('div'); mid.className = 'mid'; mid.append(grid, ...[...frame.querySelectorAll('#blank')]); box.append(side.top, side.left, mid, side.right);
   box.addEventListener('click', e => { const b = e.target.closest('[data-open],[data-pin],[data-unpin]'); if (b) act(b.dataset); });
+  dragList(box, (move, after) => act({ move, after }));
   const edge = (nodes, nav, glow) => {
     const old = new Map([...box.querySelectorAll('.side > section')].map(e => [e.dataset.id, e])), was = new Map([...old].map(([k, e]) => [k, e.getBoundingClientRect()]));
     for (const e of Object.values(side)) e.replaceChildren(...nodes.filter(n => side[n.side] === e).map(n => {

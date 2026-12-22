@@ -6,7 +6,7 @@ Read this and `README.md` before changing anything. Owner: Andrew (GitHub `ether
 
 | File | Role |
 | --- | --- |
-| `public/core.js`, `lib/ai.js` | Built from the framework. `npm run sync` refreshes them. Don't edit by hand. |
+| `public/core.js`, `public/drag.js`, `lib/ai.js` | Built from the framework. `npm run sync` refreshes them. Don't edit by hand. |
 | `public/shop.js` | Sample data, catalogs, widget drawing and the demo's replies. The server imports it too, so it must load without a DOM. |
 | `functions/api/ask.js` | Works out requests with Clef-flash, within daily limits |
 | `migrations/` | D1 schema for those limits |
