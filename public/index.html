@@ -36,6 +36,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 #app{padding:0 16px 16px}
 #talk{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;padding:2px 10px 12px;border-bottom:1px solid var(--line);margin-bottom:14px}
 #reply{flex:1 1 260px}#by{font-size:14px;color:var(--mute)}
+#talk .guess,.guess{border:1.5px solid var(--sky);border-radius:22px;padding:0 16px;color:var(--sky);font-weight:600}#b-guess{margin-bottom:14px}
 #talk button{color:var(--sky);font-weight:600;padding:0 8px}#talk button:disabled{color:var(--mute);opacity:.6;cursor:default}
 .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
 .w{background:var(--pale);border-radius:16px;padding:16px;overflow:hidden}
@@ -61,7 +62,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 <div id="say"><h1>Apps your users reshape by asking</h1><p>An open source UI kit. You ship the widgets, and each person talks their way to the screen they need.</p></div>
 <div id="box">
 <form id="ask"><input id="q" maxlength="500" autocomplete="off" aria-label="Ask for something in the demo shop" placeholder="What do you need to see?"><button id="go">Ask</button></form>
-<div id="app" hidden><div id="talk"><p id="reply" aria-live="polite"></p><span id="by"></span><span><button id="undo">Undo</button><button id="reset">Start over</button></span></div><div class="grid" id="grid"></div></div>
+<div id="app" hidden><div id="talk"><p id="reply" aria-live="polite"></p><button id="guess" class="guess" type="button" hidden></button><span id="by"></span><span><button id="undo">Undo</button><button id="reset">Start over</button></span></div><div class="grid" id="grid"></div></div>
 </div>
 <div id="tips"></div>
 <p class="fine" id="fine">Live demo of a shop dashboard, with made-up data</p>
@@ -110,7 +111,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 <div id="b-head"><h1>One dashboard, before and after</h1></div>
 <div class="pills" role="group" aria-label="Version of the dashboard"><button data-tab="before">Today</button><button data-tab="after">With Malleabo</button></div>
 <div id="b-app"><div id="b-side"><b>Fernhill Goods</b><span>Overview</span><span>Orders</span><span>Products</span><span>Customers</span><span>Settings</span></div>
-<div id="b-main"><div id="b-who" role="group" aria-label="Who is using it" hidden></div><form id="b-ask" hidden><input id="b-q" maxlength="500" autocomplete="off" aria-label="Ask to change this dashboard" placeholder="Ask to change this screen"><button id="b-go">Ask</button></form><p id="b-say" aria-live="polite"></p><div class="grid" id="b-grid"></div><div id="b-asks" hidden></div></div></div>
+<div id="b-main"><div id="b-who" role="group" aria-label="Who is using it" hidden></div><form id="b-ask" hidden><input id="b-q" maxlength="500" autocomplete="off" aria-label="Ask to change this dashboard" placeholder="Ask to change this screen"><button id="b-go">Ask</button></form><p id="b-say" aria-live="polite"></p><button id="b-guess" class="guess" type="button" hidden></button><div class="grid" id="b-grid"></div><div id="b-asks" hidden></div></div></div>
 <p class="fine" id="b-fine">An invented shop with made-up data</p>
 </div>
 </section>
@@ -189,10 +190,10 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 
 <section id="models"><h2>Models</h2>
 <p>Bring any model that can call tools. <code>patchTool</code> is the only tool it needs to change the screen, and it works under the same catalog rules as everyone else.</p>
-<h3>Small model first</h3>
-<p>Many requests are plain, like "hide refunds" or "move orders up". The demo answers those with a 72 KB model running in your browser, and passes the rest to a large model. <code>route(local, remote)</code> does the same in your app.</p>
-<p>The small model was trained for this demo shop only. On 60 phrasings it hadn't seen, it got 34 right, passed 24 on and got 2 wrong. Its cutoff was picked on those same phrasings, so expect a little less in practice. The training script is <code>tools/train.py</code> in the website repo.</p>
-<p id="last" aria-live="polite">Ask the home page demo something, and this line will show which model answered.</p></section>
+<h3>Trained for your app</h3>
+<p>The demo runs a model trained for this one shop, inside your browser. It is a 7 MB file and about 150 lines of JavaScript, answers in a fraction of a second, and never sends your words anywhere. When it isn't sure, it asks instead of guessing.</p>
+<p>We tested it on 170 phrasings kept out of training. Of the 146 it could act on, it got 128 right. It got 3 wrong and asked or declined on the rest. An AI wrote the test phrasings, so real users may surprise it more.</p>
+<p id="last" aria-live="polite">Ask the home page demo something, and this line will show how long it took.</p></section>
 
 <section id="releases"><h2>Releases</h2>
 <p>Raise <code>version</code> when you change the catalog. Declare renames once, and old edits follow them on replay. An edit that no longer fits is set aside and reported in <code>conflicts</code>, never dropped quietly.</p>
@@ -210,8 +211,8 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 
 <script type="module">
 import { resolve, propose } from './core.js';
-import { catalogs, local } from './shop.js';
-import { surface, askBig, problem, esc } from './ui.js';
+import { catalogs, load, local } from './shop.js';
+import { surface, FAILED, esc } from './ui.js';
 import { wind } from './wind.js';
 import { start, show, screenOf } from './before-after.js';
 const $ = i => document.getElementById(i);
@@ -232,7 +233,7 @@ function render() {
   const { tree, conflicts } = now(), on = S.chat.length > 0 || S.deltas.length > 0;
   $('box').classList.toggle('on', on && tree.nodes.length > 0); $('app').hidden = !on;
   paint(tree);
-  const m = S.chat.at(-1); $('reply').textContent = m?.text ?? 'Your saved screen.'; $('by').textContent = m?.by ?? '';
+  const m = S.chat.at(-1); $('reply').textContent = m?.text ?? 'Your saved screen.'; $('by').textContent = m?.by ?? ''; $('guess').hidden = !m?.guess; $('guess').textContent = m?.guess ?? '';
   $('undo').disabled = busy || !S.deltas.length;
   document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.ver));
   $('log').innerHTML = S.deltas.length ? S.deltas.map(d => {
@@ -243,26 +244,17 @@ function render() {
 
 async function ask(q) {
   if (busy || !(q = q.trim())) return;
-  $('q').value = ''; S.chat.push({ role: 'user', text: q });
-  const t0 = performance.now(), r = local(q, now().tree, S.ver), ms = performance.now() - t0;
-  if (r) {
-    let text = r.reply;
-    if (r.undo) { text = S.deltas.length ? 'Undone.' : 'There\'s nothing to undo.'; S.deltas.pop(); }
-    S.chat.push({ role: 'assistant', text, by: 'Answered on your device' });
-    if (r.ops?.length) commit(r.ops, q);
-    $('last').textContent = `Your last request: the small model, in ${ms < 1 ? 'under 1' : Math.round(ms)} ms.`;
-  } else {
-    busy = true; $('go').disabled = true;
-    const m = { role: 'assistant', text: 'Thinking...', by: 'Passed to the large model' }; S.chat.push(m); render();
-    try {
-      m.text = await askBig({ q, catalog: catalogs[S.ver], tree: now().tree, chat: S.chat.slice(0, -2), commit });
-      $('last').textContent = `Your last request: the large model, in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
-    } catch (e) {
-      m.by = 'The small model wasn\'t sure';
-      m.text = problem(e);
-      $('last').textContent = 'Your last request: the small model wasn\'t sure, so it passed it on.';
-    }
-    busy = false; $('go').disabled = false;
+  $('q').value = ''; S.chat.push({ role: 'user', text: q }, { role: 'assistant', text: 'Thinking...' });
+  busy = true; $('go').disabled = true; render();
+  const model = await load().catch(() => null), t0 = performance.now(), m = S.chat.at(-1);
+  busy = false; $('go').disabled = false;
+  if (!model) m.text = FAILED;
+  else {
+    const r = local(model, q, now().tree, S.ver);
+    Object.assign(m, { text: r.reply, guess: r.guess, by: 'Answered on your device' });
+    if (r.undo) m.text = S.deltas.pop() ? 'Undone.' : 'There\'s nothing to undo.';
+    else if (r.ops.length) commit(r.ops, q);
+    $('last').textContent = `Your last request took ${Math.max(1, Math.round(performance.now() - t0))} ms, without leaving your device.`;
   }
   S.chat = S.chat.slice(-30); save(); render();
 }
@@ -271,6 +263,8 @@ async function ask(q) {
 $('tips').innerHTML = ['How are sales doing?', 'Show top products and low stock', 'Put products first', 'Make it compact'].map(t => `<button type="button">${t}</button>`).join('');
 $('tips').onclick = e => { if (e.target.tagName === 'BUTTON') ask(e.target.textContent); };
 $('ask').onsubmit = e => { e.preventDefault(); ask($('q').value); };
+$('q').onfocus = () => load().catch(() => {}); // start the download before the first request
+$('guess').onclick = e => ask(e.target.textContent);
 $('undo').onclick = () => { S.deltas.pop(); S.chat.push({ role: 'assistant', text: 'Undone.' }); save(); render(); };
 $('reset').onclick = () => { if (busy) return; S = blank(); save(); render(); $('q').focus(); };
 $('log').onchange = e => { const d = S.deltas.find(d => d.id === e.target.dataset.d); if (d) { d.off = !e.target.checked; save(); render(); $('t-' + d.id)?.focus(); } };

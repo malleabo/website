@@ -1,4 +1,4 @@
-/* Shared by the landing demo and the before-and-after page: drawing a tree, and asking the large model. */
+/* Shared by the landing demo and the before-and-after page: drawing a tree. */
 import { draw, chart } from './shop.js';
 export const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 export const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -24,19 +24,4 @@ export function surface(grid) {
     });
   };
 }
-
-const problems = {
-  not_connected: 'This one needs the large model, which isn\'t connected here. Try "show top products" or "make it compact".',
-  budget_spent: 'The large model has used up today\'s demo budget. Plain requests like "show top products" still work.',
-  visitor_limit: 'You\'ve reached today\'s limit for the large model. Plain requests like "show top products" still work.',
-  busy: 'The large model is busy. Wait a minute, then ask again.',
-};
-export const problem = e => problems[e?.code] ?? 'That didn\'t go through. Try asking again.';
-/** Sends the request to functions/api/ask.js, saves the edits it returns, and gives back the reply. */
-export async function askBig({ q, catalog, tree, chat, commit }) {
-  const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q, version: catalog.version, tree, chat: chat.slice(-8).map(({ role, text }) => ({ role, text: text.slice(0, 500) })) }) });
-  const out = await r.json();
-  if (!r.ok) throw { code: out.error };
-  for (const { ops, why } of out.edits) commit(ops, why);
-  return out.reply;
-}
+export const FAILED = 'The model didn\'t download. Check your connection and ask again.';

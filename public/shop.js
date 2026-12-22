@@ -1,12 +1,11 @@
-/* The example store: sample data, the widget catalog, and the small model that reads requests. */
+/* The example store: sample data, the widget catalog, and turning a request into ops with the embedded model. */
 import { defineCatalog } from './core.js';
-import { MODEL } from './model.js';
+import { reader } from './reader.js';
 
 /* ---------- made-up store data ---------- */
 const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const usd = n => '$' + Math.round(n).toLocaleString('en-US'), int = n => Math.round(n).toLocaleString('en-US');
-/* The last 180 days. In UTC, so the server and the browser agree on every figure, and built on
-   first use, because a Cloudflare Worker has no clock while it loads. */
+/* The last 180 days, rebuilt when the date changes. */
 let made = '', series = [];
 const days = () => {
   const today = new Date().toISOString().slice(0, 10);
@@ -67,21 +66,19 @@ export function chart(svg, p) {
     + t(0, 14, 'Peak ' + M[p.metric][1](mx), 'start') + t(0, H - 4, a[0].label, 'start') + t(W, H - 4, a.at(-1).label, 'end');
 }
 
-/* ---------- the small model: hashed words into two linear layers ---------- */
-const heads = MODEL.heads.map(h => ({ ...h, w: Int8Array.from(atob(h.w), c => c.charCodeAt(0)) }));
-function features(s) {
-  const w = s.toLowerCase().replaceAll("'", '').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean).map(x => /^\d+$/.test(x) ? '#' : x);
-  const f = [...w.map(x => 'w:' + x), ...['^', ...w].map((a, i) => `b:${a} ${w[i] ?? '$'}`)], out = new Set();
-  for (const x of w) { const t = `<${x}>`; for (const n of [3, 4]) for (let i = 0; i + n <= t.length; i++) f.push('c:' + t.slice(i, i + n)); }
-  for (const g of f) { let h = 2166136261; for (let i = 0; i < g.length; i++) h = Math.imul(h ^ g.charCodeAt(i), 16777619) >>> 0; out.add(((h ^ (h >>> 15)) >>> 0) % MODEL.D); }
-  return [...out];
-}
-export function classify(text) {
-  const f = features(text);
-  return heads.map(h => {
-    const z = h.c.map((_, k) => f.reduce((t, i) => t + h.w[k * MODEL.D + i] * h.s, h.b[k])), top = Math.max(...z), e = z.map(v => Math.exp(v - top)), sum = e.reduce((a, b) => a + b);
-    const k = z.indexOf(top); return { label: h.c[k], p: 1 / sum };
-  });
+/* ---------- the embedded model, trained for this shop ---------- */
+let loading;
+/** Downloads the model once. A failed download is tried again on the next call. */
+export const load = () => loading ??= fetch('./reader.bin').then(r => { if (!r.ok) throw Error('model: ' + r.status); return r.arrayBuffer(); }).then(reader).catch(e => { loading = undefined; throw e; });
+
+const LIST = { Overview: 'overview', TopProducts: 'products', LowStock: 'stock' };
+/** The model answers in widgets and props. The demo works with an action and a target, such as "remove" and "refunds". */
+export function classify(model, text) {
+  const { action, widget, props, p } = model.understand(text), act = action === 'change' ? { bar: 'bars', line: 'line' }[props.style] ?? 'add' : action; // adding a widget that's there updates it
+  if (act === 'other') return { a: 'other', t: 'other', p };
+  if (widget === '-' || widget === 'it') return act === 'add' ? { a: 'other', t: 'other', p } : { a: act, t: 'none', p };
+  const t = LIST[widget] ?? (widget === 'OrdersTable' ? props.status === 'unfulfilled' ? 'ship' : 'orders' : Object.keys(metricOf).find(k => metricOf[k] === props.metric) ?? 'other');
+  return { a: t === 'other' ? 'other' : act, t, p };
 }
 
 /* ---------- from a label to ops ---------- */
@@ -92,22 +89,27 @@ const matches = (n, t) => t === 'products' ? /^(TopProducts|ProductRanking)$/.te
   : t === 'orders' || t === 'ship' ? n.type === 'OrdersTable' && (n.props.status === 'unfulfilled') === (t === 'ship')
   : t === 'overview' ? /^(Kpi|TrendChart)$/.test(n.type) : n.props.metric === metricOf[t];
 
-/** Returns { ops, reply } or { undo } when sure, or null to hand the request to a larger model. */
-export function local(text, tree, version) {
+const SAY = { add: t => `Show ${t}`, remove: t => `Remove ${t}`, bigger: t => `Make ${t} bigger`, smaller: t => `Make ${t} smaller`, first: t => `Move ${t} to the top`, last: t => `Move ${t} to the bottom`, bars: t => `Switch ${t} to bars`, line: t => `Switch ${t} to a line`, compact: () => 'Make it compact', roomy: () => 'Give everything more room', undo: () => 'Undo', clear: () => 'Clear the page' };
+/** A plain request the model is sure to understand, to offer when it wasn't sure about the user's own words. */
+export const plain = (a, t) => a === 'other' || a === 'add' && t === 'none' ? null : SAY[a](t === 'none' ? 'it' : t === 'overview' ? 'the sales overview' : NAME[t]);
+const CANT = 'I can\'t do that here. I can show, move, resize or remove sales, orders, visits, refunds, top products and low stock.';
+
+/** Returns { ops, reply } or { undo }. When the model isn't sure, there are no ops and `guess` may hold a plain request to offer. */
+export function local(model, text, tree, version) {
   const cat = catalogs[version].widgets, parts = text.split(/\s*(?:,|;|\band\b|\bthen\b)\s*/i).filter(Boolean);
-  if (parts.length > 4) return null;
+  if (parts.length > 4) return { ops: [], reply: 'That\'s a lot at once. Try one or two changes at a time.' };
   const ops = [], said = [], work = structuredClone(tree); let prev = 'add';
   for (const part of parts.length ? parts : [text]) {
-    let [a, t] = classify(part);
-    if (Math.min(a.p, t.p) < .8 || a.label === 'other' || t.label === 'other') return null;
-    a = a.label; t = t.label;
+    let { a, t, p } = classify(model, part);
+    const guess = plain(a, t);
+    if (!guess) return { ops: [], reply: CANT };
+    if (p < model.cut) return { ops: [], reply: 'I\'m not sure I got that. Did you mean this?', guess };
     if (a === 'add' && prev !== 'add' && part.split(' ').length < 4) a = prev;
     prev = a;
-    if (a === 'undo') return parts.length === 1 ? { undo: true } : null;
+    if (a === 'undo') return parts.length === 1 ? { undo: true } : { ops: [], reply: 'Ask for the undo on its own.' };
     if (a === 'clear') { ops.push(...work.nodes.map(n => ({ op: 'remove', id: n.id }))); work.nodes = []; said.push('Cleared the page.'); continue; }
     if (a === 'compact' || a === 'roomy') { ops.push({ op: 'density', value: a === 'compact' ? 'compact' : 'comfortable' }); said.push(a === 'compact' ? 'Tightened the layout.' : 'Gave everything more room.'); continue; }
     if (a === 'add') {
-      if (t === 'none') return null;
       const days = /\b(week|7)\b/i.test(part) ? 7 : /\b(quarter|90)\b/i.test(part) ? 90 : 30, num = +(part.match(/\b\d+\b/)?.[0] ?? 0), daily = /chart|graph|plot|trend|per day|by day|daily|every day|over time/i.test(part), m = metricOf[t];
       const make = t === 'overview' ? [kpi('revenue', days), kpi('orders', days), { id: 'trend-revenue', type: 'TrendChart', size: 'm', props: { metric: 'revenue', days } }]
         : t === 'products' ? [{ id: 'top-products', type: version === 1 ? 'TopProducts' : 'ProductRanking', size: 'm', props: { [version === 1 ? 'by' : 'rankBy']: /unit|popular|most/i.test(part) ? 'units' : 'revenue', limit: num >= 3 && num <= 8 ? num : 5 } }]
@@ -126,7 +128,7 @@ export function local(text, tree, version) {
       continue;
     }
     const style = a === 'bars' || a === 'line', hit = work.nodes.filter(n => t === 'none' ? (style ? n.type === 'TrendChart' : n === work.nodes.at(-1)) : matches(n, t)).filter(n => !style || n.type === 'TrendChart');
-    if (!hit.length) { if (t === 'none' || style) return null; said.push(`I don't see ${NAME[t]} on the page.`); continue; }
+    if (!hit.length) { said.push(style ? 'There\'s no chart for that on the page.' : t === 'none' ? 'The page is empty.' : `I don't see ${NAME[t]} on the page.`); continue; }
     if (a === 'remove') { for (const n of hit) { ops.push({ op: 'remove', id: n.id }); work.nodes.splice(work.nodes.indexOf(n), 1); } said.push(`Removed ${t === 'none' ? 'it' : NAME[t]}.`); }
     else if (a === 'first' || a === 'last') { const list = a === 'first' ? [...hit].reverse() : hit; for (const n of list) ops.push({ op: 'move', id: n.id, ...(a === 'first' && { after: 'start' }) }); said.push(`Moved ${t === 'none' ? 'it' : NAME[t]} to the ${a === 'first' ? 'top' : 'bottom'}.`); }
     else if (style) { for (const n of hit) ops.push({ op: 'set', id: n.id, prop: 'style', value: a === 'bars' ? 'bar' : 'line' }); said.push(`Switched to ${a === 'bars' ? 'bars' : 'a line'}.`); }
