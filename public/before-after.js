@@ -9,7 +9,7 @@ const rm = (...ids) => ids.map(id => ({ op: 'remove', id })), set = (id, prop, v
 const people = {
   pack: ['Packs orders', [
     ['Hide the sales charts and money numbers', rm('revenue', 'aov', 'conversion', 'trend-revenue', 'trend-visits', 'trend-refunds', 'top-products')],
-    ['Orders to ship, big and at the top', [set('orders-table', 'status', 'unfulfilled'), set('orders-table', 'title', 'Orders to ship'), set('orders-table', 'limit', 12), set('orders-table', 'size', 'l'), { op: 'move', id: 'orders-table', after: 'start' }]],
+    ['Orders to ship, big and at the top', [set('orders-table', 'status', 'unfulfilled'), set('orders-table', 'title', 'Orders to ship'), set('orders-table', 'limit', 12), { op: 'resize', id: 'orders-table', size: 'l' }, { op: 'move', id: 'orders-table', after: 'start' }]],
     ['Add this week\'s order and refund counts', [set('order-count', 'days', 7), { op: 'move', id: 'order-count' }, add('refunds', 'Kpi', 's', { metric: 'refunds', days: 7 })]]]],
   buy: ['Buys stock', [
     ['I only care about products and stock', rm('revenue', 'order-count', 'aov', 'conversion', 'trend-revenue', 'trend-visits', 'trend-refunds', 'orders-table')],
@@ -17,7 +17,7 @@ const people = {
     ['Rank by units, and chart orders for the quarter', [set('top-products', 'by', 'units'), set('top-products', 'limit', 6), add('trend-orders', 'TrendChart', 'l', { metric: 'orders', days: 90 })]]]],
   ads: ['Runs marketing', [
     ['Drop orders, stock and refunds', rm('orders-table', 'low-stock', 'trend-refunds', 'order-count')],
-    ['Traffic first, for the last 90 days', [set('trend-visits', 'days', 90), set('trend-visits', 'size', 'l'), { op: 'move', id: 'trend-visits', after: 'start' }]],
+    ['Traffic first, for the last 90 days', [set('trend-visits', 'days', 90), { op: 'resize', id: 'trend-visits', size: 'l' }, { op: 'move', id: 'trend-visits', after: 'start' }]],
     ['Add a visits count', [{ ...add('visits', 'Kpi', 's', { metric: 'visits' }), after: 'trend-visits' }]]]],
   day: ['Day one', []],
   blank: ['Blank page', [['Start from nothing', rm(...catalog.base.nodes.map(x => x.id))]]],

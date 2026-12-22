@@ -126,7 +126,7 @@ function widget(catalog, type) {
     return def;
 }
 function checkProp(def, prop, value) {
-    const spec = prop === "title" ? { maxLength: 60 } : own(def.props, prop);
+    const spec = own(def.props, prop) ?? (prop === "title" ? { maxLength: 60 } : undefined); // a widget's own "title" comes first
     if (!spec)
         throw new Error(`no prop "${prop}"`);
     if (Array.isArray(spec)) {
@@ -203,15 +203,14 @@ function apply(tree, op, catalog) {
     }
     else if (op.op === "set") {
         const def = widget(catalog, node.type);
-        if (op.prop === "size") {
-            if (!def.sizes.includes(op.value))
-                throw new Error(`${node.type} sizes: ${def.sizes.join(", ")}`);
-            node.size = op.value;
-        }
-        else {
-            checkProp(def, op.prop, op.value);
-            node.props[op.prop] = op.value;
-        }
+        checkProp(def, op.prop, op.value);
+        node.props[op.prop] = op.value;
+    }
+    else if (op.op === "resize") {
+        const def = widget(catalog, node.type);
+        if (!def.sizes.includes(op.size))
+            throw new Error(`${node.type} sizes: ${def.sizes.join(", ")}`);
+        node.size = op.size;
     }
     else
         throw new Error(`unknown op "${op.op}"`);
