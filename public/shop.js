@@ -33,19 +33,19 @@ export const figure = (metric, settings) => {
 const MONEY = { revenue: 'Money coming in, sales', orders: 'How many orders', visits: 'How many people visit the shop, traffic', refunds: 'How many orders are sent back, returns' };
 const ranking = by => ({ name: 'Top products', about: 'Best sellers: which products sell most', sizes: ['s', 'm', 'l'], props: { [by]: ['revenue', 'units'] }, defaults: { [by]: 'revenue' }, meanings: { [by]: { revenue: 'Best sellers by money made', units: 'Best sellers by how many were sold' } } });
 const widgets = {
-  Kpi: { name: 'Key number', about: 'One big number, compared with the time before', sizes: ['s', 'm'], props: { metric: Object.keys(M) }, defaults: { metric: 'revenue' }, meanings: { metric: { ...MONEY, aov: 'Average order: how much people spend per order', conversion: 'Conversion: the share of visitors who end up buying' } } },
+  Kpi: { name: 'Key number', about: 'One big number, compared with the time before', sizes: ['s', 'm', 'l'], props: { metric: Object.keys(M) }, defaults: { metric: 'revenue' }, meanings: { metric: { ...MONEY, aov: 'Average order: how much people spend per order', conversion: 'Conversion: the share of visitors who end up buying' } } },
   TrendChart: { name: 'Daily chart', about: 'A chart over time, day by day', sizes: ['m', 'l'], props: { metric: Object.keys(MONEY), style: ['line', 'bar'] }, defaults: { metric: 'revenue', style: 'line' }, meanings: { metric: MONEY } },
   OrdersTable: { name: 'Orders list', about: 'A list of single orders, with customer and total', sizes: ['m', 'l'], props: { status: ['all', 'unfulfilled', 'fulfilled', 'refunded'] }, defaults: { status: 'all' }, meanings: { status: { all: 'The latest orders, whatever their status', unfulfilled: 'Orders still to pack, ship or send out', fulfilled: 'Orders that were sent', refunded: 'Orders that were refunded' } } },
   WorldMap: { name: 'World map', about: 'Where in the world the orders come from, by country and city', sizes: ['m', 'l'], props: {}, defaults: {} },
-  LowStock: { name: 'Low stock', about: 'Products that are running out and need reordering', sizes: ['s', 'm'], props: {}, defaults: {} },
+  LowStock: { name: 'Low stock', about: 'Products that are running out and need reordering', sizes: ['s', 'm', 'l'], props: {}, defaults: {} },
   BusyHours: { name: 'Busy hours', about: 'Which hours and weekdays people buy most', sizes: ['m', 'l'], props: {}, defaults: {} },
-  Channels: { name: 'Channels', about: 'How visitors find the shop: search, email, social media or direct', sizes: ['s', 'm'], props: {}, defaults: {} },
+  Channels: { name: 'Channels', about: 'How visitors find the shop: search, email, social media or direct', sizes: ['s', 'm', 'l'], props: {}, defaults: {} },
   Funnel: { name: 'Checkout steps', about: 'Steps from visiting to paying, and where people give up or leave their cart', sizes: ['m', 'l'], props: {}, defaults: {} },
-  Goal: { name: 'Monthly goal', about: 'How close sales are to this month\'s goal', sizes: ['s', 'm'], props: {}, defaults: {} },
+  Goal: { name: 'Monthly goal', about: 'How close sales are to this month\'s goal', sizes: ['s', 'm', 'l'], props: {}, defaults: {} },
   Reviews: { name: 'Reviews', about: 'What customers say: the latest reviews and star ratings', sizes: ['m', 'l'], props: {}, defaults: {} },
-  TopCustomers: { name: 'Best customers', about: 'The customers who spend the most', sizes: ['s', 'm'], props: {}, defaults: {} },
+  TopCustomers: { name: 'Best customers', about: 'The customers who spend the most', sizes: ['s', 'm', 'l'], props: {}, defaults: {} },
   Sidebar: { name: 'Sidebar', about: 'The menu with the app\'s pages', sizes: ['s'], sides: ['left', 'right', 'top'], props: {}, defaults: {} },
-  LiveNow: { name: 'Live visitors', about: 'How many people are in the shop right now, and what they look at', sizes: ['s', 'm'], props: {}, defaults: {} },
+  LiveNow: { name: 'Live visitors', about: 'How many people are in the shop right now, and what they look at', sizes: ['s', 'm', 'l'], props: {}, defaults: {} },
 };
 const settings = { theme: { about: 'colors and mood', values: ['light', 'dark', 'sunset', 'forest', 'candy'] }, period: { about: 'time period', values: PERIODS } };
 const n = (id, type, size, props) => ({ id, type, size, props: { ...widgets[type]?.defaults, ...props } }), k = metric => n(metric, 'Kpi', 's', { metric });
