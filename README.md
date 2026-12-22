@@ -22,8 +22,10 @@ npm run deploy
 
 ## The demo's model
 
-`public/reader.bin` is a model trained for this one shop, and `public/reader.js` runs it in the browser. Nothing a visitor types leaves their device. To replace it, train in the `model` repo and run its `export.py`, which also rewrites the reference answers in `test/reader.json`.
+`functions/api/ask.js` answers with Clef-flash on Workers AI, through the account's own binding, so there is no key. Requests are counted in D1 to stay inside the free daily allowance: `DAILY_REQUESTS` and `DAILY_PER_VISITOR` in `wrangler.jsonc`. IP addresses are stored for a day for this.
+
+`npm run dev` uses the real model, and so the same allowance.
 
 ## Updating the framework copy
 
-`public/core.js` is a copy of the framework's built core. With both repos side by side, run `npm run sync-core`.
+`public/core.js` and `lib/ai.js` are built from the framework. With both repos side by side, run `npm run sync`.

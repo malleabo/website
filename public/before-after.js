@@ -1,16 +1,10 @@
 /* One shop dashboard, before and after Malleabo. The "before" screen is the catalog's base UI. */
-import { defineCatalog, propose, resolve } from './core.js';
-import { catalogs, load, local } from './shop.js';
-import { esc, FAILED, surface } from './ui.js';
+import { propose, resolve } from './core.js';
+import { catalogs, reply as say } from './shop.js';
+import { ask as send, esc, surface, touched } from './ui.js';
 const $ = i => document.getElementById(i);
 
-const w = catalogs[1].widgets, n = (id, type, size, props) => ({ id, type, size, props: { ...w[type].defaults, ...props } }), k = (id, metric) => n(id, 'Kpi', 's', { metric });
-const catalog = defineCatalog({ version: 1, widgets: w, base: { density: 'comfortable', nodes: [
-  k('revenue', 'revenue'), k('order-count', 'orders'), k('aov', 'aov'), k('conversion', 'conversion'),
-  n('trend-revenue', 'TrendChart', 'm', { metric: 'revenue' }), n('trend-visits', 'TrendChart', 'm', { metric: 'visits' }),
-  n('top-products', 'TopProducts', 'm'), n('orders-table', 'OrdersTable', 'm'),
-  n('low-stock', 'LowStock', 'm'), n('trend-refunds', 'TrendChart', 'm', { metric: 'refunds' })] } });
-
+const catalog = catalogs.before;
 const rm = (...ids) => ids.map(id => ({ op: 'remove', id })), set = (id, prop, value) => ({ op: 'set', id, prop, value }), add = (id, type, size, props) => ({ op: 'insert', id, type, size, props });
 const people = {
   pack: ['Packs orders', [
@@ -35,9 +29,9 @@ const intro = { pack: 'Three requests turned the same app into a packing screen.
 export const screenOf = id => resolve(catalog, fresh()[id]).tree;
 let redraw = () => {};
 /** Opens the page on one person's screen. */
-export function show(id) { if (busy) return; after = true; who = id; reply = guess = ''; redraw(); }
+export function show(id) { if (busy) return; after = true; who = id; reply = ''; guesses = []; last = []; redraw(); }
 
-let after = false, who = 'pack', edits = fresh(), reply = '', guess = '', busy = false, count = 0;
+let after = false, who = 'pack', edits = fresh(), reply = '', guesses = [], last = [], busy = false, count = 0;
 export function start() {
   const paint = surface($('b-grid'));
   const render = () => {
@@ -46,32 +40,31 @@ export function start() {
     document.querySelectorAll('[data-who]').forEach(b => b.setAttribute('aria-pressed', b.dataset.who === who));
     for (const id of ['b-who', 'b-ask', 'b-asks']) $(id).hidden = !after;
     $('b-say').textContent = after ? reply || intro[who] : 'Everyone gets the same ten widgets, whatever their job is.';
-    $('b-guess').hidden = !after || !guess; $('b-guess').textContent = guess; $('b-go').disabled = busy;
+    $('b-guess').innerHTML = after ? guesses.map((g, i) => `<button type="button" class="guess" data-g="${i}">${esc(g.label)}</button>`).join('') : ''; $('b-go').disabled = busy;
     $('b-asks').innerHTML = edits[who].length ? '<b>Requests behind this screen</b>' + edits[who].map(d => `<label><input type="checkbox" id="b-${esc(d.id)}" data-d="${esc(d.id)}"${d.off ? '' : ' checked'}>${esc(d.why)}</label>`).join('') + '<button type="button" id="b-reset">Reset</button>' : '';
     paint(tree);
   };
   const commit = (ops, why) => { const tree = propose(catalog, edits[who], ops); edits[who].push({ id: 'x' + ++count, base: 1, why: String(why || 'Change').slice(0, 90), ops }); render(); return tree; };
-  const pick = id => { if (busy) return; who = id; reply = guess = ''; render(); };
+  const pick = id => { if (busy) return; who = id; reply = ''; guesses = []; last = []; render(); };
 
   $('b-who').innerHTML = Object.entries(people).map(([id, [label]]) => `<button type="button" data-who="${id}">${label}</button>`).join('');
   $('b-who').onclick = e => e.target.dataset.who && pick(e.target.dataset.who);
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (busy) return; after = b.dataset.tab === 'after'; render(); });
   $('b-asks').onchange = e => { const d = edits[who].find(d => d.id === e.target.dataset.d); if (d) { d.off = !e.target.checked; render(); $('b-' + d.id)?.focus(); } };
-  $('b-asks').onclick = e => { if (e.target.id === 'b-reset' && !busy) { edits[who] = fresh()[who]; reply = guess = ''; render(); } };
+  $('b-asks').onclick = e => { if (e.target.id === 'b-reset' && !busy) { edits[who] = fresh()[who]; reply = ''; guesses = []; last = []; render(); } };
+  const apply = ({ ops, undo }, why) => { if (undo) { reply = edits[who].pop() ? 'Undone.' : 'There\'s nothing to undo.'; last = []; } else { commit(ops, why); last = touched(ops); } };
+  let asked = '';
   const ask = async q => {
-    if (!(q = q.trim()) || busy) return; $('b-q').value = ''; guess = '';
+    if (!(q = q.trim()) || busy) return; $('b-q').value = ''; guesses = []; asked = q;
     busy = true; reply = 'Thinking...'; render();
-    const model = await load().catch(() => null); busy = false;
-    if (!model) reply = FAILED;
-    else {
-      const r = local(model, q, resolve(catalog, edits[who]).tree, 1);
-      if (r.undo) reply = edits[who].pop() ? 'Undone.' : 'There\'s nothing to undo.';
-      else { reply = r.reply; guess = r.guess ?? ''; if (r.ops.length) commit(r.ops, q); }
-    }
-    render();
+    try {
+      const out = await send('before', { text: q, deltas: edits[who], last, version: 1 });
+      reply = say(out); guesses = out.options ?? [];
+      if (out.kind === 'do') apply(out, q);
+    } catch (e) { reply = e.message; }
+    busy = false; render();
   };
   $('b-ask').onsubmit = e => { e.preventDefault(); ask($('b-q').value); };
-  $('b-q').onfocus = () => load().catch(() => {});
-  $('b-guess').onclick = () => ask(guess);
+  $('b-guess').onclick = e => { const g = guesses[e.target.dataset.g]; if (!g || busy) return; guesses = []; reply = say({ kind: 'do', ...g }); apply(g, asked); render(); };
   redraw = render; render();
 }

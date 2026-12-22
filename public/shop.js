@@ -1,6 +1,5 @@
-/* The example store: sample data, the widget catalog, and turning a request into ops with the embedded model. */
+/* The example store: sample data, the widget catalogs, and how each widget is drawn. The server imports the catalogs too. */
 import { defineCatalog } from './core.js';
-import { reader } from './reader.js';
 
 /* ---------- made-up store data ---------- */
 const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -34,14 +33,14 @@ export const METRICS = Object.keys(M);
 
 /* ---------- catalogs ---------- */
 const R = [7, 30, 90], DAILY = ['revenue', 'orders', 'visits', 'refunds'];
-const ranking = by => ({ about: 'Products ranked by revenue or units', sizes: ['m', 'l'], props: { [by]: ['revenue', 'units'], limit: { min: 3, max: 8 } }, defaults: { [by]: 'revenue', limit: 5 } });
+const ranking = by => ({ name: 'Top products', about: 'Best sellers: products ranked by money or by units sold', sizes: ['m', 'l'], props: { [by]: ['revenue', 'units'], limit: { min: 3, max: 8 } }, defaults: { [by]: 'revenue', limit: 5 } });
 const shared = {
-  Kpi: { about: 'One big number against the previous period', sizes: ['s', 'm'], props: { metric: METRICS, days: R }, defaults: { metric: 'revenue', days: 30 } },
-  TrendChart: { about: 'A metric per day', sizes: ['m', 'l'], props: { metric: DAILY, days: R, style: ['line', 'bar'] }, defaults: { metric: 'revenue', days: 30, style: 'line' } },
-  OrdersTable: { about: 'Recent orders, filterable by status', sizes: ['m', 'l'], props: { status: ['all', 'unfulfilled', 'fulfilled', 'refunded'], limit: { min: 3, max: 12 } }, defaults: { status: 'all', limit: 5 } },
+  Kpi: { name: 'Key number', about: 'One big number against the previous period: money coming in, how many orders, visitors, returns, average basket, or the share of visitors who buy', sizes: ['s', 'm'], props: { metric: METRICS, days: R }, defaults: { metric: 'revenue', days: 30 } },
+  TrendChart: { name: 'Daily chart', about: 'A chart per day of money coming in, orders, visitors or returns', sizes: ['m', 'l'], props: { metric: DAILY, days: R, style: ['line', 'bar'] }, defaults: { metric: 'revenue', days: 30, style: 'line' } },
+  OrdersTable: { name: 'Orders list', about: 'The list of single orders with customer and total: all, still to be sent out, sent, or refunded', sizes: ['m', 'l'], props: { status: ['all', 'unfulfilled', 'fulfilled', 'refunded'], limit: { min: 3, max: 12 } }, defaults: { status: 'all', limit: 5 } },
 };
 export const catalogs = {
-  1: defineCatalog({ version: 1, widgets: { ...shared, TopProducts: ranking('by'), LowStock: { about: 'Products at or under a stock threshold', sizes: ['m', 'l'], props: { threshold: { min: 1, max: 70 } }, defaults: { threshold: 12 } } } }),
+  1: defineCatalog({ version: 1, widgets: { ...shared, TopProducts: ranking('by'), LowStock: { name: 'Low stock', about: 'Products that are running out and need reordering', sizes: ['m', 'l'], props: { threshold: { min: 1, max: 70 } }, defaults: { threshold: 12 } } } }),
   2: defineCatalog({ version: 2, widgets: { ...shared, ProductRanking: ranking('rankBy') }, migrations: [{ to: 2, renameWidget: { TopProducts: 'ProductRanking' }, renameProp: { TopProducts: { by: 'rankBy' } } }] }),
 };
 
@@ -66,77 +65,22 @@ export function chart(svg, p) {
     + t(0, 14, 'Peak ' + M[p.metric][1](mx), 'start') + t(0, H - 4, a[0].label, 'start') + t(W, H - 4, a.at(-1).label, 'end');
 }
 
-/* ---------- the embedded model, trained for this shop ---------- */
-let loading;
-/** Downloads the model once. A failed download is tried again on the next call. */
-export const load = () => loading ??= fetch('./reader.bin').then(r => { if (!r.ok) throw Error('model: ' + r.status); return r.arrayBuffer(); }).then(reader).catch(e => { loading = undefined; throw e; });
+/* The dashboard on the before-and-after page: version 1, starting from a full screen. */
+const w = catalogs[1].widgets, n = (id, type, size, props) => ({ id, type, size, props: { ...w[type].defaults, ...props } }), k = (id, metric) => n(id, 'Kpi', 's', { metric });
+catalogs.before = defineCatalog({ version: 1, widgets: w, base: { density: 'comfortable', nodes: [
+  k('revenue', 'revenue'), k('order-count', 'orders'), k('aov', 'aov'), k('conversion', 'conversion'),
+  n('trend-revenue', 'TrendChart', 'm', { metric: 'revenue' }), n('trend-visits', 'TrendChart', 'm', { metric: 'visits' }),
+  n('top-products', 'TopProducts', 'm'), n('orders-table', 'OrdersTable', 'm'),
+  n('low-stock', 'LowStock', 'm'), n('trend-refunds', 'TrendChart', 'm', { metric: 'refunds' })] } });
 
-const LIST = { Overview: 'overview', TopProducts: 'products', LowStock: 'stock' };
-/** The model answers in widgets and props. The demo works with an action and a target, such as "remove" and "refunds". */
-export function classify(model, text) {
-  const { action, widget, props, p } = model.understand(text), act = action === 'change' ? { bar: 'bars', line: 'line' }[props.style] ?? 'add' : action; // adding a widget that's there updates it
-  if (act === 'other') return { a: 'other', t: 'other', p };
-  if (widget === '-' || widget === 'it') return act === 'add' ? { a: 'other', t: 'other', p } : { a: act, t: 'none', p };
-  const t = LIST[widget] ?? (widget === 'OrdersTable' ? props.status === 'unfulfilled' ? 'ship' : 'orders' : Object.keys(metricOf).find(k => metricOf[k] === props.metric) ?? 'other');
-  return { a: t === 'other' ? 'other' : act, t, p };
-}
-
-/* ---------- from a label to ops ---------- */
-const kpi = (metric, days) => ({ id: metric === 'orders' ? 'order-count' : metric, type: 'Kpi', size: 's', props: { metric, days } });
-const metricOf = { revenue: 'revenue', orderscount: 'orders', aov: 'aov', conversion: 'conversion', visits: 'visits', refunds: 'refunds' };
-const NAME = { overview: 'your sales overview', revenue: 'revenue', orderscount: 'order count', aov: 'average order value', conversion: 'conversion', visits: 'visits', refunds: 'refunds', products: 'top products', orders: 'recent orders', ship: 'orders to ship', stock: 'low stock' };
-const matches = (n, t) => t === 'products' ? /^(TopProducts|ProductRanking)$/.test(n.type) : t === 'stock' ? n.type === 'LowStock'
-  : t === 'orders' || t === 'ship' ? n.type === 'OrdersTable' && (n.props.status === 'unfulfilled') === (t === 'ship')
-  : t === 'overview' ? /^(Kpi|TrendChart)$/.test(n.type) : n.props.metric === metricOf[t];
-
-const SAY = { add: t => `Show ${t}`, remove: t => `Remove ${t}`, bigger: t => `Make ${t} bigger`, smaller: t => `Make ${t} smaller`, first: t => `Move ${t} to the top`, last: t => `Move ${t} to the bottom`, bars: t => `Switch ${t} to bars`, line: t => `Switch ${t} to a line`, compact: () => 'Make it compact', roomy: () => 'Give everything more room', undo: () => 'Undo', clear: () => 'Clear the page' };
-/** A plain request the model is sure to understand, to offer when it wasn't sure about the user's own words. */
-export const plain = (a, t) => a === 'other' || a === 'add' && t === 'none' ? null : SAY[a](t === 'none' ? 'it' : t === 'overview' ? 'the sales overview' : NAME[t]);
-const CANT = 'I can\'t do that here. I can show, move, resize or remove sales, orders, visits, refunds, top products and low stock.';
-
-/** Returns { ops, reply } or { undo }. When the model isn't sure, there are no ops and `guess` may hold a plain request to offer. */
-export function local(model, text, tree, version) {
-  const cat = catalogs[version].widgets, parts = text.split(/\s*(?:,|;|\band\b|\bthen\b)\s*/i).filter(Boolean);
-  if (parts.length > 4) return { ops: [], reply: 'That\'s a lot at once. Try one or two changes at a time.' };
-  const ops = [], said = [], work = structuredClone(tree); let prev = 'add';
-  for (const part of parts.length ? parts : [text]) {
-    let { a, t, p } = classify(model, part);
-    const guess = plain(a, t);
-    if (!guess) return { ops: [], reply: CANT };
-    if (p < model.cut) return { ops: [], reply: 'I\'m not sure I got that. Did you mean this?', guess };
-    if (a === 'add' && prev !== 'add' && part.split(' ').length < 4) a = prev;
-    prev = a;
-    if (a === 'undo') return parts.length === 1 ? { undo: true } : { ops: [], reply: 'Ask for the undo on its own.' };
-    if (a === 'clear') { ops.push(...work.nodes.map(n => ({ op: 'remove', id: n.id }))); work.nodes = []; said.push('Cleared the page.'); continue; }
-    if (a === 'compact' || a === 'roomy') { ops.push({ op: 'density', value: a === 'compact' ? 'compact' : 'comfortable' }); said.push(a === 'compact' ? 'Tightened the layout.' : 'Gave everything more room.'); continue; }
-    if (a === 'add') {
-      const days = /\b(week|7)\b/i.test(part) ? 7 : /\b(quarter|90)\b/i.test(part) ? 90 : 30, num = +(part.match(/\b\d+\b/)?.[0] ?? 0), daily = /chart|graph|plot|trend|per day|by day|daily|every day|over time/i.test(part), m = metricOf[t];
-      const make = t === 'overview' ? [kpi('revenue', days), kpi('orders', days), { id: 'trend-revenue', type: 'TrendChart', size: 'm', props: { metric: 'revenue', days } }]
-        : t === 'products' ? [{ id: 'top-products', type: version === 1 ? 'TopProducts' : 'ProductRanking', size: 'm', props: { [version === 1 ? 'by' : 'rankBy']: /unit|popular|most/i.test(part) ? 'units' : 'revenue', limit: num >= 3 && num <= 8 ? num : 5 } }]
-        : t === 'orders' ? [{ id: 'orders-table', type: 'OrdersTable', size: 'm', props: { status: 'all' } }] : t === 'ship' ? [{ id: 'to-ship', type: 'OrdersTable', size: 'm', props: { status: 'unfulfilled' } }]
-        : t === 'stock' ? [{ id: 'low-stock', type: 'LowStock', size: 'm', props: { threshold: num >= 1 && num <= 70 ? num : 12 } }]
-        : daily && m !== 'aov' && m !== 'conversion' ? [{ id: 'trend-' + m, type: 'TrendChart', size: 'm', props: { metric: m, days, style: /\bbars?\b/i.test(part) ? 'bar' : 'line' } }] : [kpi(m, days)];
-      if (make.some(n => !cat[n.type])) { said.push('Version 2.0 of this app dropped the stock list, so I can\'t add it.'); continue; }
-      let fresh = 0;
-      for (const n of make) {
-        const old = work.nodes.find(x => x.id === n.id);
-        if (!old) { ops.push({ op: 'insert', ...n }); work.nodes.push(structuredClone(n)); fresh++; }
-        else for (const [prop, value] of Object.entries(n.props)) if (old.props[prop] !== value) { ops.push({ op: 'set', id: n.id, prop, value }); old.props[prop] = value; fresh++; }
-      }
-      const c = m ? change({ metric: m, days }) : t === 'overview' ? change({ metric: 'revenue', days }) : null;
-      said.push(!fresh ? `You already have ${NAME[t]} on the page.` : c ? `${M[m ?? 'revenue'][0]}: ${c.value} over ${days} days, ${c.text}.` : `Added ${NAME[t]}.`);
-      continue;
-    }
-    const style = a === 'bars' || a === 'line', hit = work.nodes.filter(n => t === 'none' ? (style ? n.type === 'TrendChart' : n === work.nodes.at(-1)) : matches(n, t)).filter(n => !style || n.type === 'TrendChart');
-    if (!hit.length) { said.push(style ? 'There\'s no chart for that on the page.' : t === 'none' ? 'The page is empty.' : `I don't see ${NAME[t]} on the page.`); continue; }
-    if (a === 'remove') { for (const n of hit) { ops.push({ op: 'remove', id: n.id }); work.nodes.splice(work.nodes.indexOf(n), 1); } said.push(`Removed ${t === 'none' ? 'it' : NAME[t]}.`); }
-    else if (a === 'first' || a === 'last') { const list = a === 'first' ? [...hit].reverse() : hit; for (const n of list) ops.push({ op: 'move', id: n.id, ...(a === 'first' && { after: 'start' }) }); said.push(`Moved ${t === 'none' ? 'it' : NAME[t]} to the ${a === 'first' ? 'top' : 'bottom'}.`); }
-    else if (style) { for (const n of hit) ops.push({ op: 'set', id: n.id, prop: 'style', value: a === 'bars' ? 'bar' : 'line' }); said.push(`Switched to ${a === 'bars' ? 'bars' : 'a line'}.`); }
-    else {
-      let did = 0;
-      for (const n of hit) { const s = cat[n.type].sizes, to = s[s.indexOf(n.size) + (a === 'bigger' ? 1 : -1)]; if (to) { ops.push({ op: 'set', id: n.id, prop: 'size', value: to }); n.size = to; did++; } }
-      said.push(did ? `Made ${t === 'none' ? 'it' : NAME[t]} ${a}.` : `That's as ${a === 'bigger' ? 'big' : 'small'} as it goes.`);
-    }
-  }
-  return { ops, reply: said.join(' ') };
+/* ---------- what the demo says back ---------- */
+const DONE = [[/^Show /, 'Here you go: '], [/^Change /, 'Changed: '], [/^Remove everything$/, 'Cleared the page'], [/^Remove /, 'Removed '], [/^Make bigger: /, 'Made bigger: '], [/^Make smaller: /, 'Made smaller: '], [/^Move to the top: /, 'Moved to the top: '], [/^Move to the bottom: /, 'Moved to the bottom: '], [/^Make everything more compact$/, 'Tightened the layout'], [/^Give everything more room$/, 'Gave everything more room'], [/^Undo the last change$/, 'Undone']];
+const past = label => label.split('. ').map(l => { const [from, to] = DONE.find(([r]) => r.test(l)) ?? [/^/, '']; return l.replace(from, to) + '.'; }).join(' ');
+/** Turns an outcome into a sentence, with the figure if one was asked for. */
+export function reply(outcome) {
+  if (outcome.kind === 'ask') return 'I\'m not sure I got that. Did you mean one of these?';
+  if (outcome.kind === 'cant') return outcome.reason === 'missing' ? 'This shop\'s dashboard doesn\'t have that. It has sales, orders, visits, refunds, top products and low stock.' : 'That isn\'t something a dashboard can do. Try asking for something you\'d like to see.';
+  if (outcome.kind === 'same') return 'It\'s already like that.';
+  const add = outcome.ops.length === 1 && outcome.ops[0].op === 'insert' && outcome.ops[0], c = add && add.type === 'Kpi' && change({ metric: 'revenue', days: 30, ...add.props });
+  return (c ? `${M[add.props?.metric ?? 'revenue'][0]}: ${c.value} over ${add.props?.days ?? 30} days, ${c.text}.` : past(outcome.label)) + (outcome.unsure ? ` I wasn't sure about "${outcome.unsure.join('" and "')}".` : '');
 }

@@ -1,4 +1,4 @@
-/* Shared by the landing demo and the before-and-after page: drawing a tree. */
+/* Shared by the landing demo and the before-and-after page: drawing a tree, and asking the model. */
 import { draw, chart } from './shop.js';
 export const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 export const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -24,4 +24,12 @@ export function surface(grid) {
     });
   };
 }
-export const FAILED = 'The model didn\'t download. Check your connection and ask again.';
+/** Asks functions/api/ask.js what a request means. `app` names the catalog. Errors carry a sentence for the visitor. */
+export async function ask(app, { text, deltas, last, version }) {
+  const r = await fetch(`/api/ask?app=${app}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, deltas, last, version }) }).catch(() => null);
+  const out = await r?.json().catch(() => null);
+  if (!r?.ok || !out?.kind) throw Error(out?.error ?? 'That didn\'t go through. Try asking again.');
+  return out;
+}
+/** Ids of the widgets a change touched, so "make that bigger" has something to mean. */
+export const touched = ops => ops.flatMap(op => op.op === 'density' || op.op === 'remove' ? [] : [op.id]);

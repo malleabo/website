@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { beforeEach, test } from 'node:test';
+import { onRequestPost } from '../functions/api/ask.js';
+import { propose, resolve } from '../public/core.js';
+import { catalogs, draw, reply } from '../public/shop.js';
+
+/* D1's prepare/bind/first/run over Node's SQLite, so the real SQL runs. */
+function d1() {
+  const db = new DatabaseSync(':memory:'); db.exec(readFileSync(new URL('../migrations/0001_usage.sql', import.meta.url), 'utf8'));
+  return { prepare: sql => ({ bind: (...args) => ({ first: async () => db.prepare(sql).get(...args) ?? null, run: async () => db.prepare(sql).run(...args) }) }) };
+}
+let env, picks, calls;
+beforeEach(() => {
+  calls = 0; picks = {};
+  /* A stand-in for Clef: picks what the test says, and "not mentioned" for the rest. */
+  const run = async (_, { questions }) => { calls++; return { answers: Object.fromEntries(Object.entries(questions).map(([k, q]) => {
+    if (q.type === 'noul') return [k, { type: 'noul', noul: .05 }];
+    const choice = picks[k] ?? ['(unsaid)', '(absent)', 'missing', 'other'].find(o => o in q.criteria) ?? Object.keys(q.criteria)[0]; return [k, { type: 'choice', choice, probabilities: { [choice]: .95 } }];
+  })) }; };
+  env = { AI: { run }, DB: d1(), DAILY_REQUESTS: 100, DAILY_PER_VISITOR: 60 };
+});
+const post = (app, body = {}, ip = '203.0.113.5') => onRequestPost({ env, waitUntil: p => p, request: new Request('https://malleabo.test/api/ask?app=' + app, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ text: 'show visits', deltas: [], last: [], version: app === '2' ? 2 : 1, ...body }) }) });
+
+test('every demo answers, and its edits fit its own catalog', async () => {
+  picks = { intent: 'show', widget: 'Kpi: visits' };
+  for (const app of ['1', '2', 'before']) {
+    const r = await post(app); assert.equal(r.status, 200, app);
+    const out = await r.json(), { tree } = resolve(catalogs[app], []);
+    assert.ok(propose(catalogs[app], [], out.ops, tree).nodes.some(n => n.props.metric === 'visits'));
+    assert.match(reply(out), /^Visits: [\d,]+ over 30 days, (up|down) [\d.]+%\.$/);
+  }
+});
+
+test('knows the screen the visitor has now', async () => {
+  picks = { intent: 'remove', target: 'low' };
+  const out = await (await post('1', { deltas: [{ id: 'a', base: 1, why: 'x', ops: [{ op: 'insert', id: 'low', type: 'LowStock' }] }] })).json();
+  assert.deepEqual(out.ops, [{ op: 'remove', id: 'low' }]); assert.equal(reply(out), 'Removed Low stock.');
+});
+
+test('refuses unknown demos and bad input without spending anything', async () => {
+  for (const app of ['3', '', 'constructor', '__proto__']) assert.equal((await post(app)).status, 404, app);
+  assert.equal((await post('1', { text: '' })).status, 400);
+  assert.equal((await post('1', { version: 9 })).status, 422);
+  assert.equal(calls, 0);
+});
+
+test('stops at the daily limits', async () => {
+  env.DAILY_PER_VISITOR = 2; env.DAILY_REQUESTS = 3; picks = { intent: 'other' };
+  const from = async ip => (await post('1', {}, ip)).status;
+  assert.deepEqual([await from('2001:db8:1:2:a::1'), await from('2001:db8:1:2:b::9'), await from('2001:db8:1:2::3')], [200, 200, 429]);
+  assert.deepEqual([await from('198.51.100.1'), await from('198.51.100.2')], [200, 429]);
+  assert.equal(calls, 3);
+});
+
+test('every outcome has something to say, and every widget draws', () => {
+  for (const o of [{ kind: 'ask', options: [] }, { kind: 'same', label: 'x' }, { kind: 'cant', reason: 'missing' }, { kind: 'cant', reason: 'off-topic' }, { kind: 'do', label: 'Show Low stock. Remove Orders list', ops: [{ op: 'insert', type: 'LowStock' }, { op: 'remove', id: 'o' }], unsure: ['x'] }]) assert.ok(reply(o).length > 10);
+  assert.equal(reply({ kind: 'do', label: 'Show Low stock. Remove Orders list', ops: [{}, {}], unsure: ['juggle'] }), 'Here you go: Low stock. Removed Orders list. I wasn\'t sure about "juggle".');
+  for (const c of Object.values(catalogs)) for (const [type, d] of Object.entries(c.widgets)) assert.equal(draw[type](d.defaults).length, 2);
+});
