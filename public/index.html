@@ -175,7 +175,7 @@ h1{font-size:clamp(36px,5vw,60px);line-height:1.02;letter-spacing:-.03em;text-wr
 .seg{display:inline-flex;background:var(--pale);border-radius:24px;padding:4px;margin:18px 0}.seg button{border-radius:20px;padding:0 18px;font-weight:600}.seg [aria-pressed=true]{background:var(--sky);color:#fff}
 #log{display:grid;gap:10px}.d{background:var(--pale);border-radius:14px;padding:8px 16px 14px}.d label{display:flex;gap:12px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}.d input{width:22px;height:22px;accent-color:var(--sky);flex:none}
 .d code{display:block;font:14px/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}.d.off code{opacity:.45}#d-main .bad{background:var(--ink);color:#fff;border-radius:10px;padding:8px 12px;font-size:15px;max-width:none}
-#d-main ol.plain{padding-left:22px}#d-main ol.plain li{margin-top:10px;padding-left:6px}
+#d-main .plain{padding-left:22px}#d-main .plain li{margin-top:10px;padding-left:6px}
 @media(max-width:860px){#d-wrap{grid-template-columns:minmax(0,1fr)}#d-nav{display:flex;overflow-x:auto;gap:20px;background:#fff;padding:4px 20px;margin-inline:-20px;border-bottom:1px solid var(--line);z-index:1}#d-nav a{flex:none;padding:11px 0}#d-main section{padding-top:64px}#d-main td:first-child{white-space:normal}}
 </style>
 <div id="d-top"><nav><b><a href="#home">Malleabo</a></b><a href="#demo">Before and after</a></nav></div>
@@ -290,6 +290,10 @@ Sidebar: malleable(Menu, {
 <p>The model writes nothing, so it can't invent a widget. What a user may not have is never on the list. When it isn't sure, the user gets a few suggestions to pick from.</p>
 <table><tr><th>Model</th><th>Call</th></tr><tr><td>Cloudflare Clef</td><td><code>clef(env.AI)</code> or <code>clefApi({ account, token })</code></td></tr><tr><td>TypeSafe Jev</td><td><code>jev({ key })</code></td></tr><tr><td>Google Gemini Decision</td><td><code>gemini({ key })</code></td></tr></table>
 <p>No training is needed. To build without an account, use <code>matchWords</code>: it stands in for a model, but only matches words. For any other service, pass your own function.</p>
+<h3>Keep your key safe</h3>
+<p>The browser never talks to the model. It sends the request to your route, your server adds the key, and only the resulting change goes back.</p>
+<ul class="plain"><li><b>Import models from <code>@malleabo/ai/server</code>, only in server code.</b> In code for the browser, that import fails the build.</li><li><b>Keep the token in your server's environment.</b> Names that start with <code>NEXT_PUBLIC_</code> or <code>VITE_</code> are copied into the page, where anyone can read them.</li><li><b>Give it as little power as you can.</b> For Clef, use a Cloudflare token with only the Workers AI permission.</li><li><b>Limit requests per user</b> with <code>allow</code>. Hiding the key doesn't stop someone from calling your route all day at your cost.</li></ul>
+<h3>What is sent</h3>
 <p>What users type goes to the model's company, along with the names and descriptions of the widgets they may have. Your data never does. This demo runs on Clef-flash, so what you type here is sent to Cloudflare. A request takes about 1,700 tokens, or $0.07 per 1,000 requests.</p>
 <p>The confidence limits were set with Clef-flash, so test them before you use another model.</p>
 <p id="last" aria-live="polite">Ask the home page demo something, and this line will show how long it took.</p></section>
@@ -391,7 +395,7 @@ export function Dashboard({ user }: { user: string }) {
     </>
   );
 }`],
-    ["Add two routes", "One saves edits, the other answers requests. Take the user from your session, and return null when signed out. This is Express. In Next.js, export the handlers from route files instead, without toNode.", "server.ts", `import { clefApi, createAskHandler } from "@malleabo/ai";
+    ["Add two routes", "One saves edits, the other answers requests. Take the user from your session, and return null when signed out. This is Express. In Next.js, export the handlers from route files instead, without toNode.", "server.ts", `import { clefApi, createAskHandler } from "@malleabo/ai/server";
 import { createHandler } from "@malleabo/core/http";
 import { nodeRequest, toNode } from "@malleabo/core/node";
 import { postgresStore } from "@malleabo/postgres";
@@ -409,7 +413,10 @@ app.all("/api/malleabo", toNode(createHandler({
 app.post("/api/ask", toNode(createAskHandler({
   ...shared,
   about: "Dashboard of a small company",
-  decide: clefApi({ account, token }), // or matchWords, to try it out
+  decide: clefApi({
+    account: process.env.CF_ACCOUNT,
+    token: process.env.CF_TOKEN, // stays on the server
+  }),
   allow: (user) => underDailyLimit(user),
 })));`],
     ["Say who may have what", "Skip this if everyone may see everything. Otherwise pass access.manifest(user) to both routes, pass httpAccess(\"/api/malleabo\") to useMalleabo, and check the same rule in your data endpoints. That check is what keeps data safe.", "access.ts", `import { defineAccess } from "@malleabo/core";
