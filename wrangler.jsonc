@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "malleabo",
+  "pages_build_output_dir": "./public",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    // Most the demo may spend on the large model per UTC day.
+    "DAILY_USD": 2,
+    // Most large-model requests one visitor may make per UTC day.
+    "DAILY_PER_VISITOR": 40
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "malleabo-website",
+      // Printed by `npx wrangler d1 create malleabo-website`. Local dev works without it.
+      "database_id": "set-me-before-deploying"
+    }
+  ]
+}

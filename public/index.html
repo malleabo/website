@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Malleabo</title>
-<meta name="claude:search" content="Website for Malleabo, an open source kit for apps that users reshape by asking. The home page is a blue sky with white wind lines around a white search box; typing in it grows a live shop dashboard. A before-and-after view turns one dashboard into screens for different jobs. A docs view covers install, deltas, the catalog, the React and API reference, models and releases.">
+<meta name="description" content="An open source UI kit for apps your users reshape by asking. You ship the widgets, and each person talks their way to the screen they need.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
 <style>
@@ -60,7 +60,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 <div class="core">
 <div id="say"><h1>Apps your users reshape by asking</h1><p>An open source UI kit. You ship the widgets, and each person talks their way to the screen they need.</p></div>
 <div id="box">
-<form id="ask"><input id="q" autocomplete="off" aria-label="Ask for something in the demo shop" placeholder="What do you need to see?"><button id="go">Ask</button></form>
+<form id="ask"><input id="q" maxlength="500" autocomplete="off" aria-label="Ask for something in the demo shop" placeholder="What do you need to see?"><button id="go">Ask</button></form>
 <div id="app" hidden><div id="talk"><p id="reply" aria-live="polite"></p><span id="by"></span><span><button id="undo">Undo</button><button id="reset">Start over</button></span></div><div class="grid" id="grid"></div></div>
 </div>
 <div id="tips"></div>
@@ -110,7 +110,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 <div id="b-head"><h1>One dashboard, before and after</h1></div>
 <div class="pills" role="group" aria-label="Version of the dashboard"><button data-tab="before">Today</button><button data-tab="after">With Malleabo</button></div>
 <div id="b-app"><div id="b-side"><b>Fernhill Goods</b><span>Overview</span><span>Orders</span><span>Products</span><span>Customers</span><span>Settings</span></div>
-<div id="b-main"><div id="b-who" role="group" aria-label="Who is using it" hidden></div><form id="b-ask" hidden><input id="b-q" autocomplete="off" aria-label="Ask to change this dashboard" placeholder="Ask to change this screen"><button id="b-go">Ask</button></form><p id="b-say" aria-live="polite"></p><div class="grid" id="b-grid"></div><div id="b-asks" hidden></div></div></div>
+<div id="b-main"><div id="b-who" role="group" aria-label="Who is using it" hidden></div><form id="b-ask" hidden><input id="b-q" maxlength="500" autocomplete="off" aria-label="Ask to change this dashboard" placeholder="Ask to change this screen"><button id="b-go">Ask</button></form><p id="b-say" aria-live="polite"></p><div class="grid" id="b-grid"></div><div id="b-asks" hidden></div></div></div>
 <p class="fine" id="b-fine">An invented shop with made-up data</p>
 </div>
 </section>
@@ -179,7 +179,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 
 <section id="react"><h2>React</h2>
 <h3>useMalleabo</h3><p>Pass it <code>catalog</code>, <code>store</code>, <code>app</code>, <code>user</code> and, if you like, <code>enabled</code>. It returns:</p>
-<table><tr><th>Field</th><th>What it is</th></tr><tr><td><code>tree</code></td><td>The screen to draw</td></tr><tr><td><code>ready</code></td><td>True once saved edits have loaded. Your base screen shows until then.</td></tr><tr><td><code>commit(ops, why)</code></td><td>Checks and saves a change</td></tr><tr><td><code>undo()</code></td><td>Removes the newest change</td></tr><tr><td><code>setOff(id, off)</code></td><td>Switches one change off or on</td></tr><tr><td><code>deltas</code></td><td>The user's saved changes</td></tr><tr><td><code>conflicts</code></td><td>Ops that no longer fit. Show these to the user.</td></tr></table>
+<table><tr><th>Field</th><th>What it is</th></tr><tr><td><code>tree</code></td><td>The screen to draw</td></tr><tr><td><code>ready</code></td><td>True once saved edits have loaded. Your base screen shows until then.</td></tr><tr><td><code>error</code></td><td>Why the last load failed, or <code>null</code></td></tr><tr><td><code>reload()</code></td><td>Loads saved edits again</td></tr><tr><td><code>commit(ops, why)</code></td><td>Checks and saves a change</td></tr><tr><td><code>undo()</code></td><td>Removes the newest change</td></tr><tr><td><code>setOff(id, off)</code></td><td>Switches one change off or on</td></tr><tr><td><code>deltas</code></td><td>The user's saved changes</td></tr><tr><td><code>conflicts</code></td><td>Ops that no longer fit. Show these to the user.</td></tr></table>
 <h3>Surface</h3><p>Draws <code>tree</code> with your <code>components</code>. Values passed in <code>app</code> reach only the widgets that list them as <code>fixed</code>. If one widget crashes, the rest of the page keeps working.</p></section>
 
 <section id="route"><h2>API route</h2>
@@ -191,7 +191,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 <p>Bring any model that can call tools. <code>patchTool</code> is the only tool it needs to change the screen, and it works under the same catalog rules as everyone else.</p>
 <h3>Small model first</h3>
 <p>Many requests are plain, like "hide refunds" or "move orders up". The demo answers those with a 72 KB model running in your browser, and passes the rest to a large model. <code>route(local, remote)</code> does the same in your app.</p>
-<p>The small model was trained for this demo shop only. On 60 phrasings it hadn't seen, it got 34 right, passed 24 on and got 2 wrong. The training script is in the repo, under <code>examples/shop</code>.</p>
+<p>The small model was trained for this demo shop only. On 60 phrasings it hadn't seen, it got 34 right, passed 24 on and got 2 wrong. Its cutoff was picked on those same phrasings, so expect a little less in practice. The training script is <code>tools/train.py</code> in the website repo.</p>
 <p id="last" aria-live="polite">Ask the home page demo something, and this line will show which model answered.</p></section>
 
 <section id="releases"><h2>Releases</h2>
@@ -255,7 +255,7 @@ async function ask(q) {
     busy = true; $('go').disabled = true;
     const m = { role: 'assistant', text: 'Thinking...', by: 'Passed to the large model' }; S.chat.push(m); render();
     try {
-      m.text = await askBig({ q, catalog: catalogs[S.ver], tree: now().tree, chat: S.chat.slice(0, -2), commit, onText: t => { m.text = t; render(); } });
+      m.text = await askBig({ q, catalog: catalogs[S.ver], tree: now().tree, chat: S.chat.slice(0, -2), commit });
       $('last').textContent = `Your last request: the large model, in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
     } catch (e) {
       m.by = 'The small model wasn\'t sure';

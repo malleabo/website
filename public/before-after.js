@@ -65,7 +65,7 @@ export function start() {
       const r = local(q, tree, 1);
       if (r?.undo) { reply = edits[who].pop() ? 'Undone.' : 'There\'s nothing to undo.'; }
       else if (r) { reply = r.reply; if (r.ops.length) commit(r.ops, q); }
-      else { busy = true; reply = 'Thinking...'; render(); reply = await askBig({ q, catalog, tree, chat, commit, onText: t => { reply = t; render(); } }); }
+      else { busy = true; reply = 'Thinking...'; render(); reply = await askBig({ q, catalog, tree, chat, commit }); }
     } catch (x) { reply = problem(x); }
     busy = false; chat.push({ role: 'user', text: q }, { role: 'assistant', text: reply }); render();
   };

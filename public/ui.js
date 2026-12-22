@@ -1,5 +1,5 @@
 /* Shared by the landing demo and the before-and-after page: drawing a tree, and asking the large model. */
-import { draw, chart, query, METRICS } from './shop.js';
+import { draw, chart } from './shop.js';
 export const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 export const calm = matchMedia('(prefers-reduced-motion:reduce)');
 
@@ -25,20 +25,18 @@ export function surface(grid) {
   };
 }
 
-const big = window.claude?.use ? Promise.resolve(window.claude.use('sample')).catch(() => null) : Promise.resolve(null);
-export const problem = e => e?.code === 'not_granted' ? 'This one needs the large model, which isn\'t connected here. Try "show top products" or "make it compact".'
-  : e?.code === 'rate_limited' ? 'The large model is busy. Wait a minute, then ask again.' : 'That didn\'t go through. Try asking again.';
-export async function askBig({ q, catalog, tree, chat, commit, onText }) {
-  const sample = await Promise.race([big, new Promise(r => setTimeout(r, 8000, null))]);
-  if (!sample) throw { code: 'not_granted' };
-  const tools = [
-    { name: 'patch_ui', description: 'Change this user\'s dashboard. Ops apply in order, all or nothing.', inputSchema: { type: 'object', required: ['why', 'ops'], properties: { why: { type: 'string', description: 'Short label for this change' }, ops: { type: 'array', items: { type: 'object', required: ['op'], properties: { op: { enum: ['insert', 'set', 'move', 'remove', 'density'] }, id: { type: 'string' }, type: { type: 'string' }, props: { type: 'object' }, size: { enum: ['s', 'm', 'l'] }, after: { type: 'string', description: 'id of a widget, or "start"; omit for the end' }, prop: { type: 'string', description: 'For set: a prop name, "title" or "size"' }, value: {} } } } } }, execute: ({ why, ops }) => ({ widgets: commit(ops, why).nodes }) },
-    { name: 'query_store', description: 'Read store data. "metric" needs metric and days (7, 30, 90) and also returns the previous period.', inputSchema: { type: 'object', required: ['name'], properties: { name: { enum: ['metric', 'products', 'orders'] }, metric: { enum: METRICS }, days: { enum: [7, 30, 90] } } }, execute: a => { if (!Object.hasOwn(query, a.name)) throw Error('unknown query'); return query[a.name](a); } }];
-  const prompt = `You are the assistant inside an online shop's dashboard, shaping the page for the user with patch_ui as you talk.
-Use only the catalog. Add a widget when they want to see or track something; for a one-off question just answer. Use query_store for every figure you state. Change only what they ask for; prefer set over remove plus insert. Sizes on a 12 column grid: s=3, m=6, l=12. If the catalog can't do it, say so and offer the nearest thing. Reply in one or two short plain sentences, no markdown, without describing JSON or tools.
-CATALOG: ${JSON.stringify(catalog.widgets)}
-CURRENT UI: ${JSON.stringify(tree)}
-CONVERSATION: ${JSON.stringify(chat.slice(-8).map(({ role, text }) => ({ role, text })))}
-USER: ${q}`;
-  return (await sample(prompt, { tools, cache: false, modelTier: 'default', onText: ({ text }) => onText(text) })).text || 'Done.';
+const problems = {
+  not_connected: 'This one needs the large model, which isn\'t connected here. Try "show top products" or "make it compact".',
+  budget_spent: 'The large model has used up today\'s demo budget. Plain requests like "show top products" still work.',
+  visitor_limit: 'You\'ve reached today\'s limit for the large model. Plain requests like "show top products" still work.',
+  busy: 'The large model is busy. Wait a minute, then ask again.',
+};
+export const problem = e => problems[e?.code] ?? 'That didn\'t go through. Try asking again.';
+/** Sends the request to functions/api/ask.js, saves the edits it returns, and gives back the reply. */
+export async function askBig({ q, catalog, tree, chat, commit }) {
+  const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q, version: catalog.version, tree, chat: chat.slice(-8).map(({ role, text }) => ({ role, text: text.slice(0, 500) })) }) });
+  const out = await r.json();
+  if (!r.ok) throw { code: out.error };
+  for (const { ops, why } of out.edits) commit(ops, why);
+  return out.reply;
 }

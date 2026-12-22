@@ -3,22 +3,31 @@ import { defineCatalog } from './core.js';
 import { MODEL } from './model.js';
 
 /* ---------- made-up store data ---------- */
-let seed = 7;
-const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const usd = n => '$' + Math.round(n).toLocaleString('en-US'), int = n => Math.round(n).toLocaleString('en-US');
-const DAYS = [...Array(180)].map((_, i) => {
-  const d = new Date(); d.setDate(d.getDate() - 179 + i);
-  const visits = Math.round(900 + i * 4 + (d.getDay() % 6 ? 0 : 320) + rnd() * 260), orders = Math.round(visits * (.024 + rnd() * .012));
-  return { label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), visits, orders, revenue: orders * (52 + rnd() * 22), refunds: Math.round(orders * rnd() * .09) };
-});
+/* The last 180 days. In UTC, so the server and the browser agree on every figure, and built on
+   first use, because a Cloudflare Worker has no clock while it loads. */
+let made = '', series = [];
+const days = () => {
+  const today = new Date().toISOString().slice(0, 10);
+  if (made === today) return series;
+  made = today;
+  const rnd = random(7);
+  return series = [...Array(180)].map((_, i) => {
+    const d = new Date(today); d.setUTCDate(d.getUTCDate() - 179 + i);
+    const visits = Math.round(900 + i * 4 + (d.getUTCDay() % 6 ? 0 : 320) + rnd() * 260), orders = Math.round(visits * (.024 + rnd() * .012));
+    return { label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }), visits, orders, revenue: orders * (52 + rnd() * 22), refunds: Math.round(orders * rnd() * .09) };
+  });
+};
 const PRODUCTS = [['Canvas field tote', 412, 48, 64], ['Enamel camp mug', 655, 18, 9], ['Wool throw', 138, 120, 22], ['Beeswax candle', 540, 24, 4], ['Oak serving board', 171, 65, 31], ['Linen apron', 204, 56, 12], ['Cast iron pan', 96, 89, 3], ['Stoneware bowl', 318, 28, 58]].map(([name, units, price, stock]) => ({ name, units, price, stock, revenue: units * price }));
+const rnd = random(11);
 const ORDERS = ['Mara Lind', 'Theo Park', 'Ines Costa', 'Jon Abara', 'Priya Nair', 'Sam Whitlow', 'Lena Fox', 'Omar Haddad', 'Ruth Kim', 'Dev Shah', 'Nora Quinn', 'Eli Brandt'].map((customer, i) => ({ order: '#' + (4821 - i), customer, total: 28 + Math.round(rnd() * 210), status: ['unfulfilled', 'fulfilled', 'unfulfilled', 'refunded', 'fulfilled'][i % 5] }));
 const M = { revenue: ['Revenue', usd], orders: ['Orders', int], visits: ['Visits', int], refunds: ['Refunds', int], aov: ['Average order', n => '$' + n.toFixed(2)], conversion: ['Conversion', n => (n * 100).toFixed(2) + '%'] };
 const total = (m, a) => { const s = k => a.reduce((t, d) => t + d[k], 0); return m === 'aov' ? s('revenue') / s('orders') : m === 'conversion' ? s('orders') / s('visits') : s(m); };
 export const query = {
-  metric: ({ metric, days }) => {
-    if (!Object.hasOwn(M, metric) || ![7, 30, 90].includes(days)) throw Error('metric: ' + Object.keys(M) + '; days: 7, 30 or 90');
-    return { current: total(metric, DAYS.slice(-days)), previous: total(metric, DAYS.slice(-2 * days, -days)) };
+  metric: ({ metric, days: n }) => {
+    if (!Object.hasOwn(M, metric) || ![7, 30, 90].includes(n)) throw Error('metric: ' + Object.keys(M) + '; days: 7, 30 or 90');
+    return { current: total(metric, days().slice(-n)), previous: total(metric, days().slice(-2 * n, -n)) };
   },
   products: () => PRODUCTS, orders: () => ORDERS,
 };
@@ -51,7 +60,7 @@ export const draw = {
   LowStock: p => [`Stock at ${p.threshold} or under`, PRODUCTS.filter(x => x.stock <= p.threshold).sort((a, b) => a.stock - b.stock).map(x => `<div class="row"><span>${x.name}</span><span>${x.stock} left</span></div>`).join('') || '<p>Nothing is running low.</p>'],
 };
 export function chart(svg, p) {
-  const a = DAYS.slice(-p.days), W = svg.clientWidth || 300, H = svg.clientHeight || 170, mx = Math.max(...a.map(d => d[p.metric])) || 1;
+  const a = days().slice(-p.days), W = svg.clientWidth || 300, H = svg.clientHeight || 170, mx = Math.max(...a.map(d => d[p.metric])) || 1;
   const x = i => i / (a.length - 1) * (W - 2) + 1, y = v => H - 22 - v / mx * (H - 46), t = (X, Y, s, an) => `<text x="${X}" y="${Y}" text-anchor="${an}">${s}</text>`;
   const pts = a.map((d, i) => x(i).toFixed(1) + ',' + y(d[p.metric]).toFixed(1)).join(' '), bw = W / a.length;
   svg.innerHTML = (p.style === 'bar' ? a.map((d, i) => `<rect x="${i * bw + bw * .12}" width="${bw * .76}" y="${y(d[p.metric])}" height="${H - 22 - y(d[p.metric])}"/>`).join('') : `<polygon points="1,${H - 22} ${pts} ${W - 1},${H - 22}"/><polyline points="${pts}"/>`)

@@ -203,7 +203,7 @@ export function memoryStore() {
     return {
         list: async (key) => structuredClone(get(key)),
         append: async (key, delta, seen) => {
-            if (get(key).length !== seen)
+            if ((get(key).at(-1)?.id ?? null) !== seen)
                 throw new StaleError();
             get(key).push(structuredClone(delta));
         },
