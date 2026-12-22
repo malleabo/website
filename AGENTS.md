@@ -20,6 +20,7 @@ Read this and `README.md` before changing anything. Owner: Andrew (GitHub `ether
 
 - The landing page stays visual, with no code on it. Technical material goes in Docs.
 - A widget's `name` and `about` in `shop.js` are what the model goes by. Say what someone would look there for.
+- Try suggested requests as a second request too, after something was just added. That is how visitors use them.
 
 ## Known gaps
 
