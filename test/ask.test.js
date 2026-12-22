@@ -19,7 +19,7 @@ beforeEach(() => {
     if (q.type === 'noul') return [k, { type: 'noul', noul: .05 }];
     const choice = picks[k] ?? ['(unsaid)', '(absent)', 'missing', 'other'].find(o => o in q.criteria) ?? Object.keys(q.criteria)[0]; return [k, { type: 'choice', choice, probabilities: { [choice]: .95 } }];
   })) }; };
-  env = { AI: { run }, DB: d1(), DAILY_REQUESTS: 100, DAILY_PER_VISITOR: 60 };
+  env = { AI: { run }, DB: d1(), DAILY_REQUESTS: '100', DAILY_PER_VISITOR: '60' };
 });
 const post = (app, body = {}, ip = '203.0.113.5') => onRequestPost({ env, waitUntil: p => p, request: new Request('https://malleabo.test/api/ask?app=' + app, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ text: 'show visits', deltas: [], last: [], version: app === '2' ? 2 : 1, ...body }) }) });
 
@@ -52,6 +52,18 @@ test('stops at the daily limits', async () => {
   assert.deepEqual([await from('2001:db8:1:2:a::1'), await from('2001:db8:1:2:b::9'), await from('2001:db8:1:2::3')], [200, 200, 429]);
   assert.deepEqual([await from('198.51.100.1'), await from('198.51.100.2')], [200, 429]);
   assert.equal(calls, 3);
+});
+
+test('the limits are strings, because Pages drops numbers when it deploys', () => {
+  const config = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+  for (const name of ['DAILY_REQUESTS', 'DAILY_PER_VISITOR']) assert.match(config, new RegExp(`"${name}": "\\d+"`));
+});
+
+test('says so when the free AI allowance is used up', async () => {
+  env.AI.run = async () => { throw Error('4006: you have used up your daily free allocation of 10,000 neurons'); };
+  const r = await post('1'); assert.equal(r.status, 503); assert.match((await r.json()).error, /after midnight UTC/);
+  env.AI.run = async () => { throw Error('something else'); };
+  assert.equal((await post('1')).status, 502);
 });
 
 test('every outcome has something to say, and every widget draws', () => {

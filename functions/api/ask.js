@@ -19,16 +19,18 @@ function visitor(request) {
 export async function onRequestPost({ request, env, waitUntil }) {
   const app = new URL(request.url).searchParams.get('app');
   if (!Object.hasOwn(catalogs, app)) return Response.json({ error: 'No such demo.' }, { status: 404 });
-  const day = new Date().toISOString().slice(0, 10);
-  return createAskHandler({
+  const day = new Date().toISOString().slice(0, 10), model = clef(env.AI);
+  let spent = false; // Workers AI has used up its free allowance for the day
+  const response = await createAskHandler({
     catalog: catalogs[app],
     about: 'Dashboard of an online shop',
-    decide: clef(env.AI),
+    decide: (state, questions) => model(state, questions).catch(e => { spent = /daily free allocation/i.test(e.message); throw e; }),
     user: visitor,
     // Keeps the demo inside Workers AI's free daily allowance.
     allow: async who => {
       waitUntil(env.DB.prepare('delete from usage where day < ?1').bind(day).run());
-      return await take(env.DB, day, 'visitor:' + who, env.DAILY_PER_VISITOR) && await take(env.DB, day, 'requests', env.DAILY_REQUESTS);
+      return await take(env.DB, day, 'visitor:' + who, Number(env.DAILY_PER_VISITOR)) && await take(env.DB, day, 'requests', Number(env.DAILY_REQUESTS));
     },
   })(request);
+  return spent ? Response.json({ error: 'This demo has used up its free AI requests for today. It works again after midnight UTC.' }, { status: 503 }) : response;
 }
