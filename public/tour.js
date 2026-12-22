@@ -17,37 +17,37 @@ export default [
      "id": "map"
     }
    ],
-   "p": 0.46746822000000005,
+   "p": 0.5117034457799999,
    "how": [
     {
      "title": "What should happen?",
-     "of": 8,
+     "of": 12,
      "picks": [
       [
        "remove",
-       76
+       68
       ],
       [
        "show",
        17
       ],
       [
-       "screen",
+       "unpin",
        2
       ]
      ]
     },
     {
      "title": "Which one on the screen?",
-     "of": 11,
+     "of": 12,
      "picks": [
       [
        "map",
-       94
+       93
       ],
       [
        "(absent)",
-       2
+       3
       ],
       [
        "(that)",
@@ -56,7 +56,7 @@ export default [
      ]
     }
    ],
-   "ms": 392
+   "ms": 536
   }
  },
  {
@@ -71,23 +71,23 @@ export default [
      "value": "dark"
     }
    ],
-   "p": 0.8856071730199999,
+   "p": 0.7955273856,
    "how": [
     {
      "title": "What should happen?",
-     "of": 8,
+     "of": 12,
      "picks": [
       [
        "screen",
-       87
+       78
       ],
       [
        "show",
-       6
+       5
       ],
       [
-       "other",
-       2
+       "go",
+       5
       ]
      ]
     },
@@ -97,7 +97,7 @@ export default [
      "picks": [
       [
        "dark",
-       98
+       97
       ],
       [
        "(unsaid)",
@@ -106,174 +106,147 @@ export default [
      ]
     }
    ],
-   "ms": 267
+   "ms": 162
   }
  },
  {
-  "text": "when are we busiest?",
+  "text": "open the orders page",
   "out": {
    "kind": "do",
-   "label": "Show Busy hours",
-   "ops": [
-    {
-     "op": "insert",
-     "id": "busy-hours",
-     "type": "BusyHours",
-     "after": "start"
-    }
-   ],
-   "p": 0.5066922209299999,
+   "label": "Open Orders",
+   "ops": [],
+   "p": 0.8540694600000001,
+   "go": "orders",
    "how": [
     {
      "title": "What should happen?",
-     "of": 8,
-     "picks": [
-      [
-       "show",
-       87
-      ],
-      [
-       "other",
-       7
-      ],
-      [
-       "first",
-       2
-      ]
-     ]
-    },
-    {
-     "title": "Which widget shows that?",
-     "of": 30,
-     "picks": [
-      [
-       "BusyHours",
-       58
-      ],
-      [
-       "TrendChart: visits",
-       14
-      ],
-      [
-       "TrendChart",
-       6
-      ]
-     ]
-    }
-   ],
-   "ms": 206
-  }
- },
- {
-  "text": "put products first",
-  "out": {
-   "kind": "do",
-   "label": "Move to the top: Top products, revenue",
-   "ops": [
-    {
-     "op": "move",
-     "id": "products",
-     "after": "start"
-    }
-   ],
-   "p": 0.8967,
-   "how": [
-    {
-     "title": "What should happen?",
-     "of": 8,
-     "picks": [
-      [
-       "first",
-       90
-      ],
-      [
-       "show",
-       5
-      ],
-      [
-       "last",
-       2
-      ]
-     ]
-    },
-    {
-     "title": "Which one on the screen?",
      "of": 12,
      "picks": [
       [
-       "busy-hours",
-       31
+       "go",
+       89
       ],
       [
-       "products",
-       31
+       "show",
+       2
       ],
       [
-       "(absent)",
-       22
+       "first",
+       2
+      ]
+     ]
+    },
+    {
+     "title": "Which page?",
+     "of": 6,
+     "picks": [
+      [
+       "orders",
+       96
+      ],
+      [
+       "overview",
+       2
       ]
      ]
     }
    ],
-   "ms": 287
+   "ms": 161
   }
  },
  {
-  "text": "i pack orders, what needs to go out?",
+  "text": "add marketing to my sidebar",
   "out": {
    "kind": "do",
-   "label": "Show Orders list, unfulfilled",
+   "label": "Add Marketing to the sidebar",
    "ops": [
     {
-     "op": "insert",
-     "id": "orders-table-unfulfilled",
-     "type": "OrdersTable",
-     "props": {
-      "status": "unfulfilled"
-     },
-     "after": "start"
+     "op": "pin",
+     "page": "marketing"
     }
    ],
-   "p": 0.5088072834,
+   "p": 0.8314674599999999,
    "how": [
     {
      "title": "What should happen?",
-     "of": 8,
+     "of": 12,
      "picks": [
       [
-       "show",
-       48
+       "pin",
+       94
       ],
       [
-       "first",
-       24
+       "go",
+       1
+      ]
+     ]
+    },
+    {
+     "title": "Which page?",
+     "of": 6,
+     "picks": [
+      [
+       "marketing",
+       88
       ],
       [
-       "last",
+       "(none)",
        9
-      ]
-     ]
-    },
-    {
-     "title": "Which one on the screen?",
-     "of": 12,
-     "picks": [
-      [
-       "(absent)",
-       57
       ],
       [
-       "orders-list",
-       26
-      ],
-      [
-       "products",
-       10
+       "overview",
+       1
       ]
      ]
     }
    ],
-   "ms": 262
+   "ms": 163
+  }
+ },
+ {
+  "text": "put the sidebar on the right",
+  "out": {
+   "kind": "do",
+   "label": "Move Sidebar to the right",
+   "ops": [
+    {
+     "op": "dock",
+     "id": "sidebar",
+     "side": "right"
+    }
+   ],
+   "p": 0.89789635,
+   "how": [
+    {
+     "title": "What should happen?",
+     "of": 12,
+     "picks": [
+      [
+       "dock",
+       93
+      ]
+     ]
+    },
+    {
+     "title": "Which side?",
+     "of": 4,
+     "picks": [
+      [
+       "right",
+       97
+      ],
+      [
+       "(unsaid)",
+       2
+      ],
+      [
+       "left",
+       1
+      ]
+     ]
+    }
+   ],
+   "ms": 152
   }
  },
  {
@@ -293,23 +266,23 @@ export default [
      "value": "90 days"
     }
    ],
-   "p": 0.742225262988,
+   "p": 0.711958648257,
    "how": [
     {
      "title": "What should happen?",
-     "of": 8,
+     "of": 12,
      "picks": [
       [
        "screen",
-       59
+       65
       ],
       [
        "show",
-       29
+       21
       ],
       [
-       "remove",
-       4
+       "go",
+       3
       ]
      ]
     },
@@ -329,16 +302,12 @@ export default [
      "picks": [
       [
        "90 days",
-       96
-      ],
-      [
-       "(unsaid)",
-       3
+       99
       ]
      ]
     }
    ],
-   "ms": 463
+   "ms": 386
   }
  }
 ];

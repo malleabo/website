@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, test } from 'node:test';
 import { onRequestPost } from '../functions/api/ask.js';
-import { propose, resolve } from '../public/core.js';
+import { openPage, propose, resolve } from '../public/core.js';
 import { catalogs, draw, reply } from '../public/shop.js';
 
 /* D1's prepare/bind/first/run over Node's SQLite, so the real SQL runs. */
@@ -40,6 +40,14 @@ test('knows the screen the visitor has now', async () => {
   assert.deepEqual(out.ops, [{ op: 'remove', id: 'low' }]); assert.equal(reply(out), 'Removed: Low stock.');
 });
 
+test('knows the page: opens others, and leaves the locked one alone', async () => {
+  picks = { intent: 'go', page: 'stock' };
+  const go = await (await post('1', { page: 'overview' })).json(); assert.equal(go.go, 'stock'); assert.equal(reply(go), 'Opened Stock.'); assert.equal(go.how[1].title, 'Which page?');
+  picks = { intent: 'remove', target: 'goal' };
+  const no = await (await post('1', { page: 'month-end' })).json(); assert.equal(no.reason, 'locked'); assert.match(reply(no), /locked/);
+  assert.equal((await post('1', { page: 'nope' })).status, 422);
+});
+
 test('refuses unknown demos and bad input without spending anything', async () => {
   for (const app of ['3', '', 'constructor', '__proto__']) assert.equal((await post(app)).status, 404, app);
   assert.equal((await post('1', { text: '' })).status, 400);
@@ -68,7 +76,9 @@ test('the same question on the same screen is only asked once', async () => {
 test('the tour is made of edits that fit, one after the other', async () => {
   const deltas = [], { default: tour } = await import('../public/tour.js');
   assert.ok(tour.length >= 5);
-  for (const { text, out } of tour) { propose(catalogs[1], deltas, out.ops); deltas.push({ id: text, base: 1, why: text, ops: out.ops }); }
+  let page = 'overview';
+  for (const { text, out } of tour) { if (out.ops.length) propose(openPage(catalogs[1], page), deltas, out.ops); deltas.push({ id: text, base: 1, why: text, page, ops: out.ops }); page = out.go ?? page; }
+  assert.ok(tour.some(t => t.out.go) && tour.some(t => t.out.ops.some(op => op.op === 'pin')));
 });
 
 test('the limits are strings, because Pages drops numbers when it deploys', () => {
@@ -86,5 +96,5 @@ test('says so when the free AI allowance is used up', async () => {
 test('every outcome has something to say, and every widget draws', () => {
   for (const o of [{ kind: 'ask', options: [] }, { kind: 'same', label: 'x' }, { kind: 'cant', reason: 'missing' }, { kind: 'cant', reason: 'absent' }, { kind: 'cant', reason: 'off-topic' }, { kind: 'do', label: 'Show Low stock. Remove Orders list', ops: [{ op: 'insert', type: 'LowStock' }, { op: 'remove', id: 'o' }], unsure: ['x'] }]) assert.ok(reply(o).length > 10);
   assert.equal(reply({ kind: 'do', label: 'Show Low stock. Remove Orders list', ops: [{}, {}], unsure: ['juggle'] }), 'Here you go: Low stock. Removed: Orders list. I wasn\'t sure about "juggle".');
-  for (const c of Object.values(catalogs)) for (const [type, d] of Object.entries(c.widgets)) for (const period of c.settings.period.values) { const [title, html] = draw[type](d.defaults, { period }); assert.ok(title && !/undefined|NaN/.test(title + html), type); }
+  for (const c of Object.values(catalogs)) for (const [type, d] of Object.entries(c.widgets)) for (const period of c.settings.period.values) { const [title, html] = draw[type](d.defaults, { period }, { page: 'overview', pills: [], more: [] }); assert.ok(title && !/undefined|NaN/.test(title + html), type); }
 });

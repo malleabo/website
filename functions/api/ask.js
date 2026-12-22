@@ -21,7 +21,8 @@ const SPENT = { limit: [429, 'You\'ve made a lot of requests today. The demo wor
 /** The likeliest answers to the main questions, for the "how it decided" panel. */
 function how(questions, answers) {
   const { intent, widget, target } = answers, shows = (intent.probabilities.show ?? 0) >= .5, screen = (intent.probabilities.screen ?? 0) >= .5;
-  const asked = [['intent', 'What should happen?'], ...(screen ? Object.keys(questions).filter(q => q.startsWith('page:') && answers[q].choice !== '(unsaid)').map(q => [q, 'Which ' + q.slice(5) + '?']) : shows || !target ? [['widget', 'Which widget shows that?']] : [['target', 'Which one on the screen?']])];
+  const place = { go: 'page', pin: 'page', unpin: 'page', dock: 'side' }[intent.choice];
+  const asked = [['intent', 'What should happen?'], ...(place ? [[place, place === 'page' ? 'Which page?' : 'Which side?']] : screen ? Object.keys(questions).filter(q => q.startsWith('setting:') && answers[q].choice !== '(unsaid)').map(q => [q, 'Which ' + q.slice(8) + '?']) : shows || !target ? [['widget', 'Which widget shows that?']] : [['target', 'Which one on the screen?']])];
   if (screen && asked.length === 1) asked.push(['screen', 'What about the screen?']);
   return asked.map(([name, title]) => ({ title, of: Object.keys(questions[name].criteria).length, picks: Object.entries(answers[name].probabilities).sort((a, b) => b[1] - a[1]).slice(0, 3).filter(([, p]) => p >= .01).map(([option, p]) => [option, Math.round(p * 100)]) }));
 }

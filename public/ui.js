@@ -13,22 +13,38 @@ function count(e) {
 }
 
 /** Returns paint(tree, glow): keeps unchanged widgets, slides moved ones, fades others in and out. `glow` lists ids to point out. */
-export function surface(grid, frame = grid) {
+export function surface(grid, frame = grid, act = () => {}) {
   let tree = { nodes: [] }, shown = '', first = true;
+  // Side widgets, such as the sidebar, go around the grid.
+  const box = document.createElement('div'), side = Object.fromEntries(['top', 'left', 'right'].map(s => { const e = document.createElement('div'); e.className = 'side ' + s; return [s, e]; }));
+  box.className = 'frame'; grid.before(box); box.append(side.top, side.left, grid, side.right);
+  box.addEventListener('click', e => { const b = e.target.closest('[data-open],[data-pin],[data-unpin]'); if (b) act(b.dataset); });
+  const edge = (nodes, nav, glow) => {
+    const old = new Map([...box.querySelectorAll('.side > section')].map(e => [e.dataset.id, e])), was = new Map([...old].map(([k, e]) => [k, e.getBoundingClientRect()]));
+    for (const e of Object.values(side)) e.replaceChildren(...nodes.filter(n => side[n.side] === e).map(n => {
+      const k = JSON.stringify([n.type, n.props, nav]); let w = old.get(n.id);
+      if (w?.dataset.k !== k) { w = document.createElement('section'); w.dataset.id = n.id; w.dataset.k = k; const [title, html] = draw[n.type](n.props, tree.settings, nav); w.innerHTML = `<h3>${esc(title)}</h3>${html}`; }
+      w.className = 'edge' + (glow.includes(n.id) ? ' glow' : ''); return w;
+    }));
+    if (!calm.matches && !first) for (const e of box.querySelectorAll('.side > section')) { const a = was.get(e.dataset.id), b = e.getBoundingClientRect(); if (!a || a.x !== b.x || a.y !== b.y) e.animate(a ? [{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px)` }, { transform: 'none' }] : [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: EASE }); }
+  };
   const charts = () => { for (const e of grid.children) { const n = tree.nodes.find(n => n.id === e.dataset.id); if (n?.type === 'TrendChart') chart(e.querySelector('svg'), n.props, tree.settings); } };
   new ResizeObserver(charts).observe(grid);
-  return (next, glow = []) => {
+  /* `nav` is { page, pages }: the open page, and what `listPages` says. */
+  return (next, glow = [], nav = { page: '', pages: [] }) => {
     for (const e of grid.children) e.classList.toggle('glow', glow.includes(e.dataset.id));
-    const sig = JSON.stringify(next); if (sig === shown) return;
+    const sig = JSON.stringify([next, nav.page]); if (sig === shown) return;
     const period = tree.settings?.period; shown = sig; tree = next;
     grid.classList.toggle('dense', tree.density === 'compact'); frame.dataset.theme = tree.settings?.theme ?? 'light';
-    const old = new Map([...grid.children].filter(e => !e.inert).map(e => [e.dataset.id, e])), was = new Map([...old].map(([k, e]) => [k, e.getBoundingClientRect()])), fresh = [];
-    const now = tree.nodes.map(n => {
+    const at0 = new Map([...grid.children].map(e => [e, e.getBoundingClientRect()])), onPage = tree.nodes.filter(n => !n.side);
+    edge(tree.nodes.filter(n => n.side), { page: nav.page, pills: (tree.pills ?? []).map(id => nav.pages.find(p => p.id === id)).filter(Boolean), more: nav.pages.filter(p => p.movable && !p.pinned) }, glow);
+    const old = new Map([...grid.children].filter(e => !e.inert).map(e => [e.dataset.id, e])), was = new Map([...old].map(([k, e]) => [k, at0.get(e)])), fresh = [];
+    const now = onPage.map(n => {
       const k = JSON.stringify([n.type, n.props]); let e = old.get(n.id);
       if (!e || e.dataset.k !== k || period !== tree.settings?.period) { e = document.createElement('section'); e.dataset.id = n.id; e.dataset.k = k; const [title, html] = draw[n.type](n.props, tree.settings); e.innerHTML = `<h3>${esc(n.props.title || title)}</h3>${html}`; fresh.push(e); }
       e.className = 'w ' + n.size + (glow.includes(n.id) ? ' glow' : ''); return e;
     });
-    const at = grid.getBoundingClientRect(), gone = [...old.values()].filter(e => !tree.nodes.some(n => n.id === e.dataset.id));
+    const at = grid.getBoundingClientRect(), gone = [...old.values()].filter(e => !onPage.some(n => n.id === e.dataset.id));
     grid.replaceChildren(...now); charts();
     if (calm.matches) return;
     for (const e of fresh) e.querySelectorAll('[data-count]').forEach(count);
@@ -49,14 +65,14 @@ export function surface(grid, frame = grid) {
 setInterval(() => { if (!document.hidden) document.querySelectorAll('[data-live]').forEach(e => { e.textContent = Math.max(12, Math.min(38, +e.textContent + Math.round(Math.random() * 4 - 2))); }); }, 2200);
 
 /** Asks functions/api/ask.js what a request means. `app` names the catalog. Errors carry a sentence for the visitor. */
-export async function ask(app, { text, deltas, last, version }) {
-  const t0 = performance.now(), r = await fetch(`/api/ask?app=${app}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, deltas, last, version }) }).catch(() => null);
+export async function ask(app, { text, deltas, last, version, page }) {
+  const t0 = performance.now(), r = await fetch(`/api/ask?app=${app}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, deltas, last, version, page }) }).catch(() => null);
   const out = await r?.json().catch(() => null);
   if (!r?.ok || !out?.kind) throw Error(out?.error ?? 'That didn\'t go through. Try asking again.');
   return { ...out, ms: Math.round(performance.now() - t0) };
 }
-/** Ids of the widgets a change touched, so "make that bigger" has something to mean. */
-export const touched = ops => [...new Set(ops.flatMap(op => op.op === 'density' || op.op === 'setting' || op.op === 'remove' ? [] : [op.id]))];
+/** Ids of the widgets a change touched, so "make that bigger" has something to mean, and it can be pointed out. */
+export const touched = ops => [...new Set(ops.flatMap(op => 'id' in op && op.op !== 'remove' ? [op.id] : op.op === 'pin' || op.op === 'unpin' ? ['sidebar'] : []))];
 
 /** Adds a microphone where the browser can turn speech into text. The words land in the box as they are spoken. */
 export function voice(button, input, begin, done) {
