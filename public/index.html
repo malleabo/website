@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Malleabo</title>
+<meta name="claude:search" content="Website for Malleabo, an open source kit for apps that users reshape by asking. The home page is a blue sky with white wind lines around a white search box; typing in it grows a live shop dashboard. A before-and-after view turns one dashboard into screens for different jobs. A docs view covers install, deltas, the catalog, the React and API reference, models and releases.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--sky:#1a5cff;--deep:#0b3fd1;--ink:#0a1f5c;--mute:#51628f;--pale:#e9f0ff;--line:#cfdcfb}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--sky);color:#fff;font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0;font-weight:500}
+h2{font-size:clamp(30px,4.6vw,46px);line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;min-height:44px}
+a{color:inherit}:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.in{max-width:1140px;margin:auto;padding:clamp(56px,8vw,104px) 20px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.hero{position:relative;min-height:100svh;display:flex;flex-direction:column;overflow:hidden}
+.wind{position:absolute;inset:0;width:100%;height:100%;-webkit-mask-image:linear-gradient(#0000 56px,#000 120px);mask-image:linear-gradient(#0000 56px,#000 120px)}
+nav{position:relative;display:flex;align-items:center;gap:22px;padding:12px 24px}
+nav b{font-size:21px;font-weight:600;letter-spacing:-.02em;margin-right:auto}
+nav a{text-decoration:none;padding:10px 0;font-size:16px}nav a:hover{text-decoration:underline}nav b a{padding:0;font-size:inherit}
+.core{position:relative;margin:auto;width:100%;padding:36px 20px 72px;display:flex;flex-direction:column;align-items:center}
+#say{text-align:center;max-width:720px;padding-bottom:32px}
+h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
+#say p{font-size:clamp(17px,2vw,20px);margin-top:16px;text-wrap:balance}
+#box{width:100%;max-width:620px;background:#fff;color:var(--ink);border-radius:32px;box-shadow:0 24px 60px #06267e59;transition:max-width .6s cubic-bezier(.2,.8,.2,1)}
+#box.on{max-width:1100px}
+#ask{display:flex;padding:8px}
+#q{flex:1;border:0;background:none;outline:0;padding:0 18px;min-height:50px;font-size:18px}#q::placeholder{color:var(--mute)}
+#box:focus-within{outline:3px solid #ffffff80;outline-offset:4px}
+#go{background:var(--sky);color:#fff;border-radius:25px;padding:0 24px;font-weight:600}#go:hover{background:var(--deep)}#go:disabled{opacity:.6}
+#app{padding:0 16px 16px}
+#talk{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;padding:2px 10px 12px;border-bottom:1px solid var(--line);margin-bottom:14px}
+#reply{flex:1 1 260px}#by{font-size:14px;color:var(--mute)}
+#talk button{color:var(--sky);font-weight:600;padding:0 8px}#talk button:disabled{color:var(--mute);opacity:.6;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+.w{background:var(--pale);border-radius:16px;padding:16px;overflow:hidden}
+.w.s{grid-column:span 3}.w.m{grid-column:span 6}.w.l{grid-column:span 12}
+.w h3{font-size:15px;color:var(--mute)}
+.big{font-size:32px;line-height:1.2;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.sub{font-size:14px;color:var(--mute)}
+.w svg{display:block;width:100%;height:170px;margin-top:10px}.w text{font-size:13px;fill:var(--mute)}.w polygon{fill:#b9ceff}.w polyline{fill:none;stroke:var(--sky);stroke-width:2.5}.w rect{fill:var(--sky)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:6px 0;font-size:15px}
+.bar{grid-column:1/-1;height:6px;border-radius:3px;background:#fff}.bar i{display:block;height:100%;border-radius:3px;background:var(--sky)}
+.w table{width:100%;border-collapse:collapse;font-size:15px;margin-top:4px}.w td,.w th{text-align:left;font-weight:400;padding:7px 8px 7px 0;border-top:1px solid var(--line)}.w th{border:0;color:var(--mute);font-size:14px}.w td:last-child,.w th:last-child{text-align:right;padding-right:0}
+.dense.grid{gap:8px}.dense .w{padding:10px 12px;border-radius:12px}.dense .big{font-size:25px}.dense .w svg{height:120px}.dense .row,.dense .w td{padding-block:3px}
+#tips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:20px}
+#tips button{border:1.5px solid #fff;border-radius:22px;padding:0 16px;background:var(--sky);font-size:16px}#tips button:hover{background:#fff;color:var(--deep)}
+.fine{font-size:14px;margin-top:14px;text-align:center}
+@media(max-width:700px){.w.s{grid-column:span 6}.w.m{grid-column:span 12}.big{font-size:26px}nav{gap:16px;padding:10px 20px}#go{padding:0 18px}#q{padding:0 12px;font-size:17px}.core{padding-inline:14px}#box{border-radius:28px}}
+@media(max-width:480px){nav{gap:14px}}
+</style>
+<div id="home">
+<section class="hero" id="hero">
+<canvas class="wind" id="wind" aria-hidden="true"></canvas>
+<nav><b>Malleabo</b><a href="#demo">Before and after</a><a href="#docs">Docs</a></nav>
+<div class="core">
+<div id="say"><h1>Apps your users reshape by asking</h1><p>An open source UI kit. You ship the widgets, and each person talks their way to the screen they need.</p></div>
+<div id="box">
+<form id="ask"><input id="q" autocomplete="off" aria-label="Ask for something in the demo shop" placeholder="What do you need to see?"><button id="go">Ask</button></form>
+<div id="app" hidden><div id="talk"><p id="reply" aria-live="polite"></p><span id="by"></span><span><button id="undo">Undo</button><button id="reset">Start over</button></span></div><div class="grid" id="grid"></div></div>
+</div>
+<div id="tips"></div>
+<p class="fine" id="fine">Live demo of a shop dashboard, with made-up data</p>
+</div>
+</section>
+
+<style>
+.white{background:#fff;color:var(--ink)}
+#people h2{text-align:center}
+#tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:48px}
+#tiles a{text-decoration:none;font-size:22px;font-weight:600;display:block}
+#tiles div.shot{height:400px;overflow:hidden;border-radius:22px;background:var(--sky);padding:18px 18px 0;margin-bottom:14px;transition:transform .35s cubic-bezier(.2,.8,.2,1)}#tiles a:hover .shot{transform:translateY(-8px)}
+.mini{zoom:.5;background:#fff;border-radius:28px 28px 0 0;padding:20px;min-height:800px}.mini .grid{align-items:start}
+.mini .w.s{grid-column:span 6}.mini .w.m,.mini .w.l{grid-column:span 12}
+@media(max-width:760px){#tiles{grid-template-columns:minmax(0,1fr)}#tiles div.shot{height:300px}.mini{zoom:.62}}
+#close{min-height:86svh}#close h2{font-size:clamp(34px,5.6vw,60px);max-width:min(100%,14ch + 140px);padding:26px clamp(0px,6vw,70px) 0;text-align:center}
+#close .go{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:30px}
+.go a,.end a{background:#fff;color:var(--deep);text-decoration:none;font-weight:600;border-radius:28px;padding:14px 28px}.go a+a{background:var(--sky);color:#fff;box-shadow:inset 0 0 0 2px #fff}
+#c-fine{margin-top:22px;text-align:center;max-width:44ch}
+</style>
+<section class="white" id="people"><div class="in"><h2>One app, a screen for every job</h2><div id="tiles"></div></div></section>
+<section class="hero" id="close"><canvas class="wind" id="c-wind" aria-hidden="true"></canvas>
+<div class="core"><h2 id="c-say">Your updates won't undo their setup</h2><div class="go" id="c-go"><a href="#demo">See before and after</a><a href="#docs">Read the docs</a></div><p id="c-fine">Free and open source. A hosted version is planned.</p></div></section>
+</div>
+<div id="demo" hidden>
+<style>
+.pills{display:inline-flex;background:#fff;border-radius:30px;padding:5px;box-shadow:0 12px 34px #06267e4d}
+.pills button{min-height:48px;padding:0 26px;border-radius:25px;font-weight:600;color:var(--ink);font-size:18px}.pills [aria-pressed=true]{background:var(--sky);color:#fff}
+#b-head{padding-bottom:26px;text-align:center;max-width:760px}#b-head h1{font-size:clamp(34px,5.4vw,58px)}
+#b-app{width:100%;max-width:1180px;margin-top:28px;background:#fff;color:#26221f;border-radius:20px;box-shadow:0 24px 60px #06267e59;display:grid;grid-template-columns:168px minmax(0,1fr);overflow:hidden;--pale:#f5f3f1;--line:#e2ddd8;--mute:#6b635c;--ink:#26221f}
+#b-side{background:#3b2430;color:#e9dde2;padding:18px 12px;font-size:15px}#b-side b{display:block;color:#fff;font-size:17px;padding:0 10px 14px}#b-side span{display:block;padding:9px 10px;border-radius:8px}#b-side span:first-of-type{background:#5a3a4a;color:#fff}
+#b-main{padding:16px;min-height:560px}
+#b-app .bar i,#b-app .w rect{background:#a23b62;fill:#a23b62}#b-app .w polygon{fill:#eac9d5}#b-app .w polyline{stroke:#a23b62}#b-app .w{border-radius:8px}
+#b-who{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}#b-who button{border:1.5px solid var(--line);border-radius:22px;padding:0 15px;font-size:16px}#b-who [aria-pressed=true]{border-color:#1a5cff;background:#1a5cff;color:#fff}
+#b-ask{display:flex;border:2px solid #1a5cff;border-radius:28px;padding:4px}#b-ask:focus-within{outline:3px solid #1a5cff55}
+#b-q{flex:1;border:0;background:none;outline:0;padding:0 16px;min-height:44px}#b-go{background:#1a5cff;color:#fff;border-radius:22px;padding:0 20px;font-weight:600}#b-go:disabled{opacity:.6}
+#b-say{padding:10px 4px 14px;min-height:50px}
+#b-asks{display:flex;flex-wrap:wrap;gap:2px 20px;align-items:center;margin-top:16px;border-top:1px solid var(--line);padding-top:10px;font-size:16px}#b-asks b{flex-basis:100%;font-weight:600}
+#b-asks label{display:flex;gap:9px;align-items:center;min-height:44px;cursor:pointer}#b-asks input{width:20px;height:20px;accent-color:#1a5cff;flex:none}#b-reset{color:#1a5cff;font-weight:600;padding:0 8px}
+@media(max-width:760px){#b-app{grid-template-columns:minmax(0,1fr);border-radius:18px}#b-side{padding:12px 16px}#b-side b{padding:0}#b-side span{display:none}#b-main{padding:12px}#b-who{flex-wrap:nowrap;overflow-x:auto;margin-inline:-12px;padding:3px 12px}#b-who button{flex:none}.pills button{padding:0 20px;font-size:17px}}
+</style>
+<section class="hero" id="demo-hero">
+<canvas class="wind" id="b-wind" aria-hidden="true"></canvas>
+<nav><b><a href="#home">Malleabo</a></b><a href="#docs">Docs</a></nav>
+<div class="core">
+<div id="b-head"><h1>One dashboard, before and after</h1></div>
+<div class="pills" role="group" aria-label="Version of the dashboard"><button data-tab="before">Today</button><button data-tab="after">With Malleabo</button></div>
+<div id="b-app"><div id="b-side"><b>Fernhill Goods</b><span>Overview</span><span>Orders</span><span>Products</span><span>Customers</span><span>Settings</span></div>
+<div id="b-main"><div id="b-who" role="group" aria-label="Who is using it" hidden></div><form id="b-ask" hidden><input id="b-q" autocomplete="off" aria-label="Ask to change this dashboard" placeholder="Ask to change this screen"><button id="b-go">Ask</button></form><p id="b-say" aria-live="polite"></p><div class="grid" id="b-grid"></div><div id="b-asks" hidden></div></div></div>
+<p class="fine" id="b-fine">An invented shop with made-up data</p>
+</div>
+</section>
+
+<style>
+#fit h2{max-width:17ch}
+#parts{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:14px;margin-top:40px}
+#parts>div{border-radius:20px;padding:24px;background:var(--pale)}#parts>div:last-child{background:var(--sky);color:#fff}
+#parts h3{font-size:24px;margin-bottom:12px}#parts p{padding:12px 0;border-top:1px solid #0a1f5c24}#parts>div:last-child p{border-color:#ffffff59}#parts p b{font-weight:600;display:block}
+@media(max-width:760px){#parts{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="white" id="fit"><div class="in">
+<h2>Your app stays yours</h2>
+<div id="parts"><div><h3>What you keep</h3><p><b>Your React components</b>Same code, same styling. The demo above keeps the shop's own colors.</p><p><b>Your API and permissions</b>Widgets fetch data as they do now. Hiding a widget is never treated as access control.</p><p><b>Your database</b>Edits are saved in one Postgres table that you own.</p></div>
+<div><h3>What you add</h3><p><b>A wrapper per widget</b>It says what users may change.</p><p><b>One API route</b>It checks every edit before saving.</p><p><b>One check in CI</b>It stops releases that break saved screens.</p></div></div>
+</div></section>
+
+<style>.end{background:var(--deep)}.end .in{display:grid;gap:24px;justify-items:start}</style>
+<section class="end"><div class="in"><h2>Try it on one screen first</h2><div class="go" style="display:flex;flex-wrap:wrap;gap:12px"><a href="#install">Read the install guide</a><a href="#home">Start from a blank page</a></div></div></section>
+</div>
+
+<div id="docs" hidden>
+<style>
+#docs{background:#fff;color:var(--ink);min-height:100vh}
+#d-top{background:var(--sky);color:#fff}#d-top nav{max-width:1180px;margin:auto;padding-inline:20px}
+#d-wrap{max-width:1180px;margin:auto;padding:0 20px 90px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:0 64px}
+#d-nav{position:sticky;top:0;align-self:start;padding-top:44px;font-size:16px}#d-nav a{display:block;padding:9px 0;text-decoration:none;color:var(--mute)}#d-nav a:hover{color:var(--sky)}#d-nav a.now{color:var(--sky);font-weight:600}
+#d-main{max-width:800px;width:100%}#d-main section{padding-top:52px}
+#d-main h1{font-size:clamp(34px,5vw,46px)}#d-main h2{font-size:30px}#d-main h3{font-size:20px;font-weight:600;margin-top:30px}
+#d-main p{margin-top:12px;max-width:68ch}#d-main p code,#d-main td code,#d-main li code{font:.88em ui-monospace,Menlo,monospace;background:var(--pale);padding:2px 5px;border-radius:5px}
+#d-main table{width:100%;border-collapse:collapse;margin-top:18px;font-size:16px}#d-main th{text-align:left;font-weight:600}#d-main th,#d-main td{padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}#d-main td:first-child{white-space:nowrap}
+#d-note{background:var(--pale);border-radius:14px;padding:14px 18px}
+.code{position:relative;color:#fff;margin-top:16px}.code pre{margin:0;background:var(--ink);border-radius:16px;padding:50px 20px 20px;overflow-x:auto;font:14px/1.65 ui-monospace,Menlo,monospace}
+.code button{position:absolute;top:4px;right:8px;padding:0 12px;font-weight:600;font-size:15px}.code span{position:absolute;top:14px;left:20px;font-size:14px;color:#9dbbff}
+#b-steps{list-style:none;padding:0;margin:0}
+.seg{display:inline-flex;background:var(--pale);border-radius:24px;padding:4px;margin:18px 0}.seg button{border-radius:20px;padding:0 18px;font-weight:600}.seg [aria-pressed=true]{background:var(--sky);color:#fff}
+#log{display:grid;gap:10px}.d{background:var(--pale);border-radius:14px;padding:8px 16px 14px}.d label{display:flex;gap:12px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}.d input{width:22px;height:22px;accent-color:var(--sky);flex:none}
+.d code{display:block;font:14px/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}.d.off code{opacity:.45}#d-main .bad{background:var(--ink);color:#fff;border-radius:10px;padding:8px 12px;font-size:15px;max-width:none}
+#d-main ol.plain{padding-left:22px}#d-main ol.plain li{margin-top:10px;padding-left:6px}
+@media(max-width:860px){#d-wrap{grid-template-columns:minmax(0,1fr)}#d-nav{display:flex;overflow-x:auto;gap:20px;background:#fff;padding:4px 20px;margin-inline:-20px;border-bottom:1px solid var(--line);z-index:1}#d-nav a{flex:none;padding:11px 0}#d-main section{padding-top:64px}#d-main td:first-child{white-space:normal}}
+</style>
+<div id="d-top"><nav><b><a href="#home">Malleabo</a></b><a href="#demo">Before and after</a></nav></div>
+<div id="d-wrap">
+<div id="d-nav" role="navigation" aria-label="Docs"><a href="#start">Overview</a><a href="#install">Install</a><a href="#deltas">Deltas</a><a href="#catalog">Catalog</a><a href="#react">React</a><a href="#route">API route</a><a href="#models">Models</a><a href="#releases">Releases</a><a href="#rollout">Rollout</a></div>
+<div id="d-main">
+
+<section id="start"><h1>Malleabo docs</h1>
+<p>Malleabo lets each user reshape your app by asking. You list the widgets they can use. Their changes are saved as small JSON deltas and replayed over your own screen every time it loads.</p>
+<p id="d-note">Early preview. The API will change, and the packages aren't on npm yet, so the install command will work at launch.</p>
+<table><tr><th>Package</th><th>What it does</th></tr><tr><td><code>core</code></td><td>Deltas, replay, release checks and the API handler. No dependencies.</td></tr><tr><td><code>react</code></td><td>The widget wrapper, the hook and the renderer.</td></tr><tr><td><code>ai</code></td><td>The tool a model uses to change the screen, and local-first routing.</td></tr><tr><td><code>postgres</code></td><td>Delta storage in your own database.</td></tr></table></section>
+
+<section id="install"><h2>Install</h2><p>Start with one screen and about ten read-only widgets, even if you have a hundred.</p><ol id="b-steps"></ol></section>
+
+<section id="deltas"><h2>Deltas</h2>
+<p>A delta is one saved request: a label, the catalog version it was written for, and a list of ops. The finished screen is never stored.</p>
+<table><tr><th>Op</th><th>What it does</th></tr><tr><td><code>insert</code></td><td>Adds a widget. Takes <code>id</code> and <code>type</code>, and optionally <code>props</code>, <code>size</code> and <code>after</code>.</td></tr><tr><td><code>set</code></td><td>Changes one prop, the <code>title</code> or the <code>size</code>.</td></tr><tr><td><code>move</code></td><td>Puts a widget after another one, at <code>"start"</code>, or at the end if <code>after</code> is left out.</td></tr><tr><td><code>remove</code></td><td>Takes a widget off the screen.</td></tr><tr><td><code>density</code></td><td>Switches between <code>comfortable</code> and <code>compact</code>.</td></tr></table>
+<h3>Your deltas from the home page demo</h3>
+<p>Switch one off and the demo changes. Version 2.0 renames the products widget and drops the stock list, so you can see which edits carry over and which are set aside.</p>
+<div class="seg" role="group" aria-label="App version"><button data-v="1">Version 1.0</button><button data-v="2">Version 2.0</button></div>
+<div id="log"></div></section>
+
+<section id="catalog"><h2>Catalog</h2>
+<p>The catalog is the boundary. Users and the AI can only place widgets you listed, with values you allowed. Anything else is refused, and a request with one bad op changes nothing.</p>
+<table><tr><th>Prop rule</th><th>Allows</th></tr><tr><td><code>[7, 30, 90]</code></td><td>Any value in the list</td></tr><tr><td><code>{ min: 3, max: 8 }</code></td><td>Whole numbers in the range</td></tr><tr><td><code>{ maxLength: 40 }</code></td><td>Free text up to that length. Treat it as untrusted.</td></tr></table>
+<p>Sizes are <code>s</code>, <code>m</code> and <code>l</code>: 3, 6 and 12 columns of a 12-column grid. Every widget also accepts a <code>title</code> of up to 60 characters. A screen holds 40 widgets unless you set <code>maxWidgets</code>.</p></section>
+
+<section id="react"><h2>React</h2>
+<h3>useMalleabo</h3><p>Pass it <code>catalog</code>, <code>store</code>, <code>app</code>, <code>user</code> and, if you like, <code>enabled</code>. It returns:</p>
+<table><tr><th>Field</th><th>What it is</th></tr><tr><td><code>tree</code></td><td>The screen to draw</td></tr><tr><td><code>ready</code></td><td>True once saved edits have loaded. Your base screen shows until then.</td></tr><tr><td><code>commit(ops, why)</code></td><td>Checks and saves a change</td></tr><tr><td><code>undo()</code></td><td>Removes the newest change</td></tr><tr><td><code>setOff(id, off)</code></td><td>Switches one change off or on</td></tr><tr><td><code>deltas</code></td><td>The user's saved changes</td></tr><tr><td><code>conflicts</code></td><td>Ops that no longer fit. Show these to the user.</td></tr></table>
+<h3>Surface</h3><p>Draws <code>tree</code> with your <code>components</code>. Values passed in <code>app</code> reach only the widgets that list them as <code>fixed</code>. If one widget crashes, the rest of the page keeps working.</p></section>
+
+<section id="route"><h2>API route</h2>
+<p><code>createHandler</code> serves all four methods from one route. It takes the user from your session and ignores any user the browser names. Your own data endpoints still need their own permission checks: hiding a widget is not access control.</p>
+<table><tr><th>Method</th><th>What it does</th></tr><tr><td><code>GET</code></td><td>Lists the user's deltas</td></tr><tr><td><code>POST</code></td><td>Checks and saves one delta</td></tr><tr><td><code>PATCH</code></td><td>Switches a delta off or on</td></tr><tr><td><code>DELETE</code></td><td>Undoes the newest delta</td></tr></table>
+<table><tr><th>Status</th><th>Meaning</th></tr><tr><td><code>401</code></td><td>No signed-in user</td></tr><tr><td><code>409</code></td><td>Another device saved first. Reload and try again.</td></tr><tr><td><code>422</code></td><td>The change isn't allowed, or the app was updated since the page loaded</td></tr></table></section>
+
+<section id="models"><h2>Models</h2>
+<p>Bring any model that can call tools. <code>patchTool</code> is the only tool it needs to change the screen, and it works under the same catalog rules as everyone else.</p>
+<h3>Small model first</h3>
+<p>Many requests are plain, like "hide refunds" or "move orders up". The demo answers those with a 72 KB model running in your browser, and passes the rest to a large model. <code>route(local, remote)</code> does the same in your app.</p>
+<p>The small model was trained for this demo shop only. On 60 phrasings it hadn't seen, it got 34 right, passed 24 on and got 2 wrong. The training script is in the repo, under <code>examples/shop</code>.</p>
+<p id="last" aria-live="polite">Ask the home page demo something, and this line will show which model answered.</p></section>
+
+<section id="releases"><h2>Releases</h2>
+<p>Raise <code>version</code> when you change the catalog. Declare renames once, and old edits follow them on replay. An edit that no longer fits is set aside and reported in <code>conflicts</code>, never dropped quietly.</p>
+<div class="code"><span>widgets.ts</span><pre tabindex="0">migrations: [{
+  to: 2,
+  renameWidget: { TopProducts: "ProductRanking" },
+  renameProp: { TopProducts: { by: "rankBy" } },
+}]</pre></div>
+<p><code>checkRelease</code> replays everyone's edits on the new version and lists who would lose one. The last install step runs it in CI.</p></section>
+
+<section id="rollout"><h2>Rollout</h2>
+<ol class="plain"><li><b>Day one:</b> set the base to your current screen, so nothing looks different.</li><li><b>Staff:</b> let your own team find the gaps in the catalog.</li><li><b>5% of users:</b> watch who is still customizing after the first week.</li><li><b>Everyone:</b> keep <code>enabled</code> on a feature flag. Turning it off shows your base screen and keeps saved edits.</li></ol>
+<p>Leave refunds, price changes and other actions out of the catalog at first. When you add them, use a confirm button the AI can't press.</p></section>
+</div></div></div>
+
+<script type="module">
+import { resolve, propose } from './core.js';
+import { catalogs, local } from './shop.js';
+import { surface, askBig, problem, esc } from './ui.js';
+import { wind } from './wind.js';
+import { start, show, screenOf } from './before-after.js';
+const $ = i => document.getElementById(i);
+
+/* ---------- state: only deltas are kept ---------- */
+const KEY = 'malleabo-demo', blank = () => ({ ver: 1, deltas: [], chat: [], n: 0 });
+let S = blank(), busy = false; try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const now = () => resolve(catalogs[S.ver], S.deltas);
+function commit(ops, why) {
+  const tree = propose(catalogs[S.ver], S.deltas, ops);
+  S.deltas.push({ id: 'd' + ++S.n, base: S.ver, why: String(why || 'Change').slice(0, 90), ops }); save(); render(); return tree;
+}
+
+/* ---------- renderer ---------- */
+const paint = surface($('grid'));
+function render() {
+  const { tree, conflicts } = now(), on = S.chat.length > 0 || S.deltas.length > 0;
+  $('box').classList.toggle('on', on && tree.nodes.length > 0); $('app').hidden = !on;
+  paint(tree);
+  const m = S.chat.at(-1); $('reply').textContent = m?.text ?? 'Your saved screen.'; $('by').textContent = m?.by ?? '';
+  $('undo').disabled = busy || !S.deltas.length;
+  document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.ver));
+  $('log').innerHTML = S.deltas.length ? S.deltas.map(d => {
+    const bad = conflicts.filter(c => c.delta === d.id);
+    return `<div class="d${d.off ? ' off' : ''}"><label><input type="checkbox" id="t-${esc(d.id)}" data-d="${esc(d.id)}"${d.off ? '' : ' checked'}>${esc(d.why)}</label><code>${d.ops.map(o => esc(JSON.stringify(o))).join('<br>')}</code>${bad.length ? `<p class="bad">Set aside: ${esc(bad.map(c => c.message).join('; '))}</p>` : ''}</div>`;
+  }).reverse().join('') : '<div class="d"><label>Nothing saved yet</label><code>Ask the demo for something and its delta appears here.</code></div>';
+}
+
+async function ask(q) {
+  if (busy || !(q = q.trim())) return;
+  $('q').value = ''; S.chat.push({ role: 'user', text: q });
+  const t0 = performance.now(), r = local(q, now().tree, S.ver), ms = performance.now() - t0;
+  if (r) {
+    let text = r.reply;
+    if (r.undo) { text = S.deltas.length ? 'Undone.' : 'There\'s nothing to undo.'; S.deltas.pop(); }
+    S.chat.push({ role: 'assistant', text, by: 'Answered on your device' });
+    if (r.ops?.length) commit(r.ops, q);
+    $('last').textContent = `Your last request: the small model, in ${ms < 1 ? 'under 1' : Math.round(ms)} ms.`;
+  } else {
+    busy = true; $('go').disabled = true;
+    const m = { role: 'assistant', text: 'Thinking...', by: 'Passed to the large model' }; S.chat.push(m); render();
+    try {
+      m.text = await askBig({ q, catalog: catalogs[S.ver], tree: now().tree, chat: S.chat.slice(0, -2), commit, onText: t => { m.text = t; render(); } });
+      $('last').textContent = `Your last request: the large model, in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
+    } catch (e) {
+      m.by = 'The small model wasn\'t sure';
+      m.text = problem(e);
+      $('last').textContent = 'Your last request: the small model wasn\'t sure, so it passed it on.';
+    }
+    busy = false; $('go').disabled = false;
+  }
+  S.chat = S.chat.slice(-30); save(); render();
+}
+
+/* ---------- events ---------- */
+$('tips').innerHTML = ['How are sales doing?', 'Show top products and low stock', 'Put products first', 'Make it compact'].map(t => `<button type="button">${t}</button>`).join('');
+$('tips').onclick = e => { if (e.target.tagName === 'BUTTON') ask(e.target.textContent); };
+$('ask').onsubmit = e => { e.preventDefault(); ask($('q').value); };
+$('undo').onclick = () => { S.deltas.pop(); S.chat.push({ role: 'assistant', text: 'Undone.' }); save(); render(); };
+$('reset').onclick = () => { if (busy) return; S = blank(); save(); render(); $('q').focus(); };
+$('log').onchange = e => { const d = S.deltas.find(d => d.id === e.target.dataset.d); if (d) { d.off = !e.target.checked; save(); render(); $('t-' + d.id)?.focus(); } };
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (!busy) { S.ver = +b.dataset.v; save(); render(); } });
+if (S.chat.at(-1)?.text === 'Thinking...') S.chat.splice(-2);
+render();
+
+/* ---------- two views in one page: home, and before-and-after ---------- */
+wind($('wind'), $('hero'), $('say'), $('box'), $('fine'));
+const once = new Set(), first = (id, run) => { if (!once.has(id)) { once.add(id); run(); } };
+function view() {
+  const id = location.hash.slice(1), to = id && $(id), at = ['demo', 'docs'].find(v => to && $(v).contains(to)) ?? 'home';
+  for (const v of ['home', 'demo', 'docs']) $(v).hidden = v !== at;
+  if (at === 'home') first(at, () => { tiles(); wind($('c-wind'), $('close'), $('c-say'), $('c-say'), $('c-fine')); });
+  if (at === 'demo') first(at, () => { start(); wind($('b-wind'), $('demo-hero'), $('b-head'), $('b-app'), $('b-fine')); });
+  if (at === 'docs') first(at, () => { steps(); spy(); });
+  if (to && id !== at) to.scrollIntoView({ behavior: 'instant' }); else scrollTo({ top: 0, behavior: 'instant' });
+}
+/* Three real screens, drawn small from the same saved edits the before-and-after page uses. */
+function tiles() {
+  const t = { pack: 'Packing orders', buy: 'Buying stock', ads: 'Running marketing' };
+  $('tiles').innerHTML = Object.entries(t).map(([id, label]) => `<a href="#demo" data-p="${id}"><div class="shot" aria-hidden="true"><div class="mini"><div class="grid"></div></div></div>${label}</a>`).join('');
+  document.querySelectorAll('#tiles a').forEach(a => { surface(a.querySelector('.grid'))(screenOf(a.dataset.p)); a.onclick = () => show(a.dataset.p); });
+}
+function spy() {
+  const links = [...document.querySelectorAll('#d-nav a')], mark = () => { if ($('docs').hidden) return; const at = links.filter(a => $(a.hash.slice(1)).getBoundingClientRect().top < 140).at(-1) ?? links[0]; for (const a of links) a.classList.toggle('now', a === at); };
+  addEventListener('scroll', mark, { passive: true }); mark();
+}
+addEventListener('hashchange', view);
+document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a && a.hash === location.hash) { e.preventDefault(); view(); } });
+
+function steps() {
+  const list = [
+    ['Add the packages', 'Core has no dependencies. React is a peer dependency, so you keep your version.', 'Terminal', `npm install @malleabo/core @malleabo/react \\
+  @malleabo/ai @malleabo/postgres`],
+    ['Wrap a few widgets', 'List what users may change. Props marked fixed come only from your app, and neither users nor the AI see them. The base is your current screen.', 'widgets.ts', `import { catalogFrom, malleable } from "@malleabo/react";
+import { RevenueChart, OrdersTable } from "./your-components";
+
+export const { catalog, components } = catalogFrom(
+  {
+    version: 1,
+    base: [
+      { id: "revenue", type: "RevenueChart", size: "l" },
+      { id: "orders", type: "OrdersTable" },
+    ],
+  },
+  {
+    RevenueChart: malleable(RevenueChart, {
+      about: "Revenue per day",
+      sizes: ["m", "l"],
+      props: { days: [7, 30, 90] },
+      fixed: ["storeId"],
+    }),
+    OrdersTable: malleable(OrdersTable, {
+      about: "Recent orders",
+      sizes: ["m", "l"],
+      props: { status: ["all", "unfulfilled"] },
+    }),
+  },
+);`],
+    ['Swap in the surface', 'It draws your base screen, then each user\'s edits on top. Tie enabled to a feature flag.', 'Dashboard.tsx', `import { httpStore } from "@malleabo/core/http";
+import { Surface, useMalleabo } from "@malleabo/react";
+
+const store = httpStore("/api/malleabo");
+
+export function Dashboard({ user, storeId, enabled }) {
+  const ui = useMalleabo({
+    catalog, store, app: "shop", user, enabled,
+  });
+  return (
+    <Surface
+      tree={ui.tree}
+      components={components}
+      app={{ storeId }}
+    />
+  );
+}`],
+    ['Add one API route', 'It takes the user from your session and refuses anything outside the catalog. Create the table once with the schema from the postgres package.', 'app/api/malleabo/route.ts', `import { createHandler } from "@malleabo/core/http";
+import { postgresStore } from "@malleabo/postgres";
+
+const handle = createHandler({
+  catalog,
+  store: postgresStore(pool),
+  app: "shop",
+  user: async (request) =>
+    (await getSession(request))?.userId ?? null,
+});
+
+export {
+  handle as GET, handle as POST,
+  handle as PATCH, handle as DELETE,
+};`],
+    ['Let your model make edits', 'Hand this tool to the model you already use. A bad edit comes back as an error it can correct.', 'assistant.ts', `import { patchTool, systemPrompt } from "@malleabo/ai";
+
+const tools = [patchTool(ui.commit)];
+const system = systemPrompt(catalog, ui.tree);`],
+    ['Check every release', 'Run this in CI. It replays saved edits on the new version and names the users who would lose one.', 'check-release.ts', `import { checkRelease } from "@malleabo/core";
+import { allUsers } from "@malleabo/postgres";
+
+const report = checkRelease(
+  liveCatalog, nextCatalog, await allUsers(pool, "shop"),
+);
+if (report.broken.length) {
+  console.error(report.broken);
+  process.exit(1);
+}`]];
+  $('b-steps').innerHTML = list.map(([h, p, file, code], i) => `<li><h3>${h}</h3><p>${p}</p><div class="code"><span>${file}</span><button type="button" data-c="${i}">Copy</button><pre tabindex="0">${esc(code)}</pre></div></li>`).join('');
+  $('b-steps').onclick = async e => { const i = e.target.dataset.c; if (i === undefined) return; try { await navigator.clipboard.writeText(list[i][3]); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Select to copy'; } setTimeout(() => e.target.textContent = 'Copy', 1600); };
+}
+view();
+</script></body></html>
