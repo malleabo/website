@@ -16,21 +16,39 @@ function visitor(request) {
   return parts.slice(0, 4).join(':');
 }
 
+const SPENT = { limit: [429, 'You\'ve made a lot of requests today. The demo works again for you after midnight UTC.'], demo: [503, 'This demo has used up its free AI requests for today. It works again after midnight UTC.'] };
+
+/** The likeliest answers to the main questions, for the "how it decided" panel. */
+function how(questions, answers) {
+  const { intent, widget, target } = answers, shows = (intent.probabilities.show ?? 0) >= .5, screen = (intent.probabilities.screen ?? 0) >= .5;
+  const asked = [['intent', 'What should happen?'], ...(screen ? Object.keys(questions).filter(q => q.startsWith('page:') && answers[q].choice !== '(unsaid)').map(q => [q, 'Which ' + q.slice(5) + '?']) : shows || !target ? [['widget', 'Which widget shows that?']] : [['target', 'Which one on the screen?']])];
+  if (screen && asked.length === 1) asked.push(['screen', 'What about the screen?']);
+  return asked.map(([name, title]) => ({ title, of: Object.keys(questions[name].criteria).length, picks: Object.entries(answers[name].probabilities).sort((a, b) => b[1] - a[1]).slice(0, 3).filter(([, p]) => p >= .01).map(([option, p]) => [option, Math.round(p * 100)]) }));
+}
+
 export async function onRequestPost({ request, env, waitUntil }) {
-  const app = new URL(request.url).searchParams.get('app');
+  const { searchParams } = new URL(request.url), app = searchParams.get('app'), live = searchParams.has('live');
   if (!Object.hasOwn(catalogs, app)) return Response.json({ error: 'No such demo.' }, { status: 404 });
-  const day = new Date().toISOString().slice(0, 10), model = clef(env.AI);
-  let spent = false; // Workers AI has used up its free allowance for the day
-  const response = await createAskHandler({
-    catalog: catalogs[app],
-    about: 'Dashboard of an online shop',
-    decide: (state, questions) => model(state, questions).catch(e => { spent = /daily free allocation/i.test(e.message); throw e; }),
-    user: visitor,
-    // Keeps the demo inside Workers AI's free daily allowance.
-    allow: async who => {
-      waitUntil(env.DB.prepare('delete from usage where day < ?1').bind(day).run());
-      return await take(env.DB, day, 'visitor:' + who, Number(env.DAILY_PER_VISITOR)) && await take(env.DB, day, 'requests', Number(env.DAILY_REQUESTS));
-    },
-  })(request);
-  return spent ? Response.json({ error: 'This demo has used up its free AI requests for today. It works again after midnight UTC.' }, { status: 503 }) : response;
+  const day = new Date().toISOString().slice(0, 10), who = visitor(request), model = clef(env.AI), store = globalThis.caches?.default;
+  let stopped = null, first = null, calls = 0;
+  /** Asks the model, unless exactly this was asked before. Previews may use only part of the budget, so that pressing Enter still works. */
+  const decide = async (state, questions) => {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([state, questions])));
+    const key = new Request('https://answers.malleabo/' + [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join(''));
+    let answers = await store?.match(key).then(r => r?.json());
+    if (!answers) {
+      const part = live ? .7 : 1;
+      if (!await take(env.DB, day, 'visitor:' + who, Number(env.DAILY_PER_VISITOR) * part)) { stopped = 'limit'; throw Error('visitor limit'); }
+      if (!await take(env.DB, day, 'calls', Number(env.DAILY_CALLS) * part)) { stopped = 'demo'; throw Error('daily limit'); }
+      try { answers = await model(state, questions); } catch (e) { if (/daily free allocation/i.test(e.message)) stopped = 'demo'; throw e; }
+      calls++;
+      if (store) waitUntil(store.put(key, Response.json(answers, { headers: { 'cache-control': 'max-age=86400' } })));
+    }
+    if (answers.intent) first ??= how(questions, answers);
+    return answers;
+  };
+  const response = await createAskHandler({ catalog: catalogs[app], about: 'Dashboard of an online shop', place: 'start', user: () => who, decide })(request);
+  if (calls) waitUntil(env.DB.prepare('delete from usage where day < ?1').bind(day).run());
+  if (stopped) return Response.json({ error: SPENT[stopped][1] }, { status: SPENT[stopped][0] });
+  return response.ok ? Response.json({ ...await response.json(), how: first, ...(!calls && { cached: true }) }) : response;
 }

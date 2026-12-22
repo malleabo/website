@@ -5,10 +5,10 @@
   "compatibility_date": "2026-12-01",
   "vars": {
     // Keep these as strings: Pages silently drops numbers when it deploys.
-    // Requests to the demo per UTC day. Each uses about 7 of the account's 10,000 free neurons, or 14 to 40 for long ones.
-    "DAILY_REQUESTS": "900",
-    // The same, for one visitor.
-    "DAILY_PER_VISITOR": "60"
+    // Calls to the model per UTC day. Each uses about 9 of the account's 10,000 free neurons. A long request makes several.
+    "DAILY_CALLS": "1000",
+    // The same, for one visitor. Previews stop at 70% of both, so that pressing Enter still works.
+    "DAILY_PER_VISITOR": "150"
   },
   "ai": { "binding": "AI" },
   "d1_databases": [{ "binding": "DB", "database_name": "malleabo-website", "database_id": "9419fe87-909b-4434-8ea2-f365123c8b6e" }]

@@ -23,35 +23,55 @@ a{color:inherit}:focus-visible{outline:3px solid currentColor;outline-offset:3px
 nav{position:relative;display:flex;align-items:center;gap:22px;padding:12px 24px}
 nav b{font-size:21px;font-weight:600;letter-spacing:-.02em;margin-right:auto}
 nav a{text-decoration:none;padding:10px 0;font-size:16px}nav a:hover{text-decoration:underline}nav b a{padding:0;font-size:inherit}
-.core{position:relative;margin:auto;width:100%;padding:36px 20px 72px;display:flex;flex-direction:column;align-items:center}
-#say{text-align:center;max-width:720px;padding-bottom:32px}
-h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
-#say p{font-size:clamp(17px,2vw,20px);margin-top:16px;text-wrap:balance}
-#box{width:100%;max-width:620px;background:#fff;color:var(--ink);border-radius:32px;box-shadow:0 24px 60px #06267e59;transition:max-width .6s cubic-bezier(.2,.8,.2,1)}
-#box.on{max-width:1100px}
-#ask{display:flex;padding:8px}
-#q{flex:1;border:0;background:none;outline:0;padding:0 18px;min-height:50px;font-size:18px}#q::placeholder{color:var(--mute)}
-#box:focus-within{outline:3px solid #ffffff80;outline-offset:4px}
-#go{background:var(--sky);color:#fff;border-radius:25px;padding:0 24px;font-weight:600}#go:hover{background:var(--deep)}#go:disabled{opacity:.6}
-#app{padding:0 16px 16px}
-#talk{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;padding:2px 10px 12px;border-bottom:1px solid var(--line);margin-bottom:14px}
-#reply{flex:1 1 260px}#by{font-size:14px;color:var(--mute)}
-#talk .guess,.guess{border:1.5px solid var(--sky);border-radius:22px;padding:0 16px;color:var(--sky);font-weight:600}#guess:empty{display:none}#guess,#b-guess{display:flex;flex-wrap:wrap;gap:8px}#b-guess:not(:empty){margin-bottom:14px}
-#talk button{color:var(--sky);font-weight:600;padding:0 8px}#talk button:disabled{color:var(--mute);opacity:.6;cursor:default}
-.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
-.w{background:var(--pale);border-radius:16px;padding:16px;overflow:hidden}
-.w.s{grid-column:span 3}.w.m{grid-column:span 6}.w.l{grid-column:span 12}
-.w h3{font-size:15px;color:var(--mute)}
-.big{font-size:32px;line-height:1.2;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.sub{font-size:14px;color:var(--mute)}
-.w svg{display:block;width:100%;height:170px;margin-top:10px}.w text{font-size:13px;fill:var(--mute)}.w polygon{fill:#b9ceff}.w polyline{fill:none;stroke:var(--sky);stroke-width:2.5}.w rect{fill:var(--sky)}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:6px 0;font-size:15px}
-.bar{grid-column:1/-1;height:6px;border-radius:3px;background:#fff}.bar i{display:block;height:100%;border-radius:3px;background:var(--sky)}
-.w table{width:100%;border-collapse:collapse;font-size:15px;margin-top:4px}.w td,.w th{text-align:left;font-weight:400;padding:7px 8px 7px 0;border-top:1px solid var(--line)}.w th{border:0;color:var(--mute);font-size:14px}.w td:last-child,.w th:last-child{text-align:right;padding-right:0}
-.dense.grid{gap:8px}.dense .w{padding:10px 12px;border-radius:12px}.dense .big{font-size:25px}.dense .w svg{height:120px}.dense .row,.dense .w td{padding-block:3px}
-#tips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:20px}
+.core{position:relative;margin:auto;width:100%;padding:28px 20px 72px;display:flex;flex-direction:column;align-items:center}
+#say{text-align:center;max-width:1000px;padding-bottom:24px}
+h1{font-size:clamp(36px,5vw,60px);line-height:1.02;letter-spacing:-.03em;text-wrap:balance}
+#say p{font-size:clamp(17px,1.6vw,20px);margin-top:12px;text-wrap:balance}
+#ask{display:flex;gap:4px;align-items:center;width:100%;max-width:720px;padding:8px;background:#fff;color:var(--ink);border-radius:34px;box-shadow:0 20px 50px #06267e59}
+#ask:focus-within{outline:3px solid #ffffff90;outline-offset:4px}
+#q{flex:1;border:0;background:none;outline:0;padding:0 18px;min-height:52px;font-size:20px}#q::placeholder{color:var(--mute)}
+#go{background:var(--sky);color:#fff;border-radius:26px;min-height:52px;padding:0 26px;font-weight:600}#go:hover{background:var(--deep)}#go:disabled{opacity:.6}
+#mic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:var(--sky)}#mic:hover{background:var(--pale)}#mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}#mic[aria-pressed=true]{background:#d6246e;color:#fff;animation:beat 1.2s infinite}
+@keyframes beat{50%{box-shadow:0 0 0 9px #d6246e33}}
+#tips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:16px 0 24px;min-height:44px}
 #tips button{border:1.5px solid #fff;border-radius:22px;padding:0 16px;background:var(--sky);font-size:16px}#tips button:hover{background:#fff;color:var(--deep)}
-.fine{font-size:14px;margin-top:14px;text-align:center}
-@media(max-width:700px){.w.s{grid-column:span 6}.w.m{grid-column:span 12}.big{font-size:26px}nav{gap:16px;padding:10px 20px}#go{padding:0 18px}#q{padding:0 12px;font-size:17px}.core{padding-inline:14px}#box{border-radius:28px}}
+.fine{font-size:14px;margin-top:16px;text-align:center}
+/* the shop's own look, in five moods */
+.shop{--bg:#fff;--pale:#f6f3f0;--ink:#26221f;--mute:#665d56;--line:#e2dcd6;--acc:#a23b62;--soft:#eac9d5;background:var(--bg);color:var(--ink);transition:background .5s,color .5s}
+.shop[data-theme=dark]{--bg:#12151d;--pale:#1d222e;--ink:#f2f4fa;--mute:#a3abbf;--line:#343c4d;--acc:#7fb0ff;--soft:#2c4168}
+.shop[data-theme=sunset]{--bg:#fff3e8;--pale:#ffe1cb;--ink:#4a1a1c;--mute:#87443d;--line:#f2bd9e;--acc:#e0482a;--soft:#ffb894}
+.shop[data-theme=forest]{--bg:#f0f6ee;--pale:#dcebd8;--ink:#15301e;--mute:#466450;--line:#b8d0b6;--acc:#24784a;--soft:#a3cfae}
+.shop[data-theme=candy]{--bg:#fff1fb;--pale:#ffdaf4;--ink:#4a1147;--mute:#87437f;--line:#f3b0e3;--acc:#cf1f97;--soft:#f8a4df}
+#app{width:100%;max-width:1180px;border-radius:24px;box-shadow:0 30px 80px #06267e66;padding:16px;outline:0 solid #ffffff00;transition:background .5s,color .5s,outline-color .2s}
+#app.draft{outline:3px solid #ffffffc0;outline-offset:4px}
+#talk{display:flex;gap:4px 16px;align-items:center;flex-wrap:wrap;padding:0 6px 12px;min-height:56px}
+#reply{flex:1 1 300px;font-size:18px;font-weight:500;overflow-wrap:anywhere}#keys{font-size:14px;color:var(--mute)}kbd{font:600 13px Figtree,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 7px;color:var(--ink)}
+.guess{border:1.5px solid var(--acc);border-radius:22px;padding:0 16px;color:var(--acc);font-weight:600}#guess:empty{display:none}#guess,#b-guess{display:flex;flex-wrap:wrap;gap:8px}#guess{flex-basis:100%;order:9}#b-guess:not(:empty){margin-bottom:14px}
+#talk .acts button{color:var(--acc);font-weight:600;padding:0 8px}#talk .acts button:disabled{color:var(--mute);opacity:.6;cursor:default}
+.grid{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:dense;gap:12px}
+.w{background:var(--pale);border-radius:14px;padding:16px;overflow:hidden;display:flex;flex-direction:column;transition:background .5s,box-shadow .25s}.w.glow{box-shadow:0 0 0 2.5px var(--acc)}.w.gone{position:absolute;margin:0;pointer-events:none}
+.w.s{grid-column:span 3}.w.m{grid-column:span 6}.w.l{grid-column:span 12}
+.w h3{font-size:15px;color:var(--mute);margin-bottom:4px}
+.big{font-size:32px;line-height:1.2;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.sub{font-size:14px;color:var(--mute)}
+.w text{font-size:13px;fill:var(--mute)}.trend{display:block;width:100%;height:190px;margin-top:8px}.w.l .trend{height:240px}.trend polygon{fill:var(--soft);opacity:.7}.trend polyline{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linejoin:round;stroke-dasharray:1;animation:draw 1.1s ease-out}.trend rect{fill:var(--acc);animation:rise .6s ease-out;transform-box:fill-box;transform-origin:bottom}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes rise{from{transform:scaleY(0)}}@keyframes wide{from{width:0}}
+.spark{display:block;width:100%;flex:1 1 30px;height:30px;min-height:30px;max-height:150px;margin-top:auto;padding-top:8px}.spark polyline{fill:none;stroke:var(--acc);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:6px 0;font-size:15px}.row>span:last-of-type{font-variant-numeric:tabular-nums}
+.bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--bg)}.bar i{display:block;height:100%;border-radius:3px;background:var(--acc);animation:wide .8s cubic-bezier(.2,.8,.2,1)}
+.w table{width:100%;border-collapse:collapse;font-size:15px;margin-top:4px}.w td,.w th{text-align:left;font-weight:400;padding:8px 8px 8px 0;border-top:1px solid var(--line)}.w th{border:0;color:var(--mute);font-size:14px}.w td:last-child,.w th:last-child{text-align:right;padding-right:0}
+.map{display:block;width:100%;margin-top:4px}.map path{stroke:var(--mute);stroke-width:.62;stroke-linecap:round;opacity:.5}.map circle{fill:var(--acc)}.map .ping{opacity:.3;transform-box:fill-box;transform-origin:center;animation:ping 2.8s ease-out infinite}@keyframes ping{0%{transform:scale(.3);opacity:.6}80%,100%{transform:scale(1.15);opacity:0}}
+.legend{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;color:var(--mute)}.legend b{color:var(--ink);font-weight:600}
+.hours{display:grid;grid-template-columns:38px repeat(15,minmax(0,1fr));gap:3px;margin-top:8px;font-size:13px;color:var(--mute);align-items:center}.hours i{height:22px;border-radius:4px;background:var(--acc)}.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);padding:6px 0 0 41px}
+.ring{display:grid;gap:10px}.ring svg{width:130px;margin:auto;transform:rotate(-90deg)}.ring circle{fill:none;stroke:var(--acc);stroke-width:7}.ring p{display:flex;gap:8px;align-items:center;font-size:15px;padding:3px 0}.ring p i{width:10px;height:10px;border-radius:3px;background:var(--acc)}.ring p b{margin-left:auto;font-weight:600}.w.m .ring{grid-template-columns:150px 1fr;align-items:center}
+.step{display:grid;grid-template-columns:140px minmax(0,1fr) 54px 74px;gap:12px;align-items:center;font-size:15px;padding:5px 0}.step div{height:22px}.step i{display:block;height:100%;border-radius:5px;background:var(--acc);animation:wide .8s cubic-bezier(.2,.8,.2,1)}.step b{font-weight:600;text-align:right}.step em{font-style:normal;color:var(--mute);font-size:14px}
+.goal{display:grid;gap:8px;justify-items:center}.goal svg{width:128px}.goal circle{fill:none;stroke:var(--acc);stroke-width:5;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center}.goal .track{stroke:var(--soft)}.goal text{font-size:9px;font-weight:600;fill:var(--ink)}.goal p{display:flex;gap:6px;font-size:15px}.goal b{font-weight:600}.goal span{color:var(--mute)}
+.review{padding:8px 0;border-top:1px solid var(--line);font-size:15px}.review:first-of-type{border:0}.review b{color:var(--acc);letter-spacing:2px}.review b i{opacity:.25;font-style:normal}.review span{color:var(--mute);font-size:14px}
+.live{display:flex;align-items:center;gap:12px}.live i{width:13px;height:13px;border-radius:50%;background:#23a55a;animation:blip 1.8s infinite}@keyframes blip{0%{box-shadow:0 0 0 0 #23a55a80}80%,100%{box-shadow:0 0 0 12px #23a55a00}}
+.dense.grid{gap:7px}.dense .w{padding:10px 12px;border-radius:10px}.dense .big{font-size:25px}.dense .trend{height:130px}.dense .row,.dense .w td{padding-block:3px}.dense .hours i{height:15px}
+/* how it decided */
+#how{display:grid;grid-template-columns:auto repeat(2,minmax(0,1fr));gap:8px 28px;border-top:1px solid var(--line);margin-top:16px;padding:14px 6px 2px;font-size:15px}#how:empty{display:none}#how b{font-weight:600;align-self:start;max-width:13ch}#how p{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);margin-bottom:4px}
+.pick{position:relative;display:flex;justify-content:space-between;gap:10px;padding:4px 10px;border-radius:7px;overflow:hidden;margin-top:3px;isolation:isolate}.pick i{position:absolute;inset:0 auto 0 0;background:var(--soft);border-radius:7px;z-index:-1;animation:wide .5s cubic-bezier(.2,.8,.2,1)}.pick em{font-style:normal;font-variant-numeric:tabular-nums}.pick span{overflow-wrap:anywhere}
+@media(max-width:700px){.w.s{grid-column:span 6}.w.m{grid-column:span 12}.big{font-size:26px}nav{gap:16px;padding:10px 20px}#go{padding:0 18px}#q{padding:0 6px 0 12px;font-size:17px}.core{padding-inline:12px;padding-top:20px}#app{padding:12px;border-radius:20px}.step{grid-template-columns:minmax(0,1fr) 54px 74px}.step div{grid-column:1/-1;grid-row:2;height:14px}#how{grid-template-columns:minmax(0,1fr)}.w.m .ring{grid-template-columns:130px 1fr}#tips{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;width:100%;padding:3px 2px}#tips button{flex:none}}
 @media(max-width:480px){nav{gap:14px}}
 </style>
 <div id="home">
@@ -60,12 +80,10 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 <nav><b>Malleabo</b><a href="#demo">Before and after</a><a href="#docs">Docs</a></nav>
 <div class="core">
 <div id="say"><h1>Apps your users reshape by asking</h1><p>An open source UI kit. You ship the widgets, and each person talks their way to the screen they need.</p></div>
-<div id="box">
-<form id="ask"><input id="q" maxlength="500" autocomplete="off" aria-label="Ask for something in the demo shop" placeholder="What do you need to see?"><button id="go">Ask</button></form>
-<div id="app" hidden><div id="talk"><p id="reply" aria-live="polite"></p><span id="guess"></span><span id="by"></span><span><button id="undo">Undo</button><button id="reset">Start over</button></span></div><div class="grid" id="grid"></div></div>
-</div>
+<form id="ask"><input id="q" maxlength="500" autocomplete="off" aria-label="Ask to change the shop dashboard below" placeholder="What do you need to see?"><button type="button" id="mic" aria-label="Speak instead of typing" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="go">Ask</button></form>
 <div id="tips"></div>
-<p class="fine" id="fine">Live demo of a shop dashboard, with made-up data</p>
+<div id="app" class="shop"><div id="talk"><p id="reply" aria-live="polite"></p><span id="keys" hidden><kbd>Enter</kbd> keep <kbd>Esc</kbd> drop</span><span id="guess"></span><span class="acts"><button id="undo">Undo</button><button id="reset">Start over</button><button id="share">Copy link</button></span></div><div class="grid" id="grid"></div><div id="how"></div></div>
+<p class="fine" id="fine">An invented shop with made-up data. What you type is sent to Cloudflare to be understood.</p>
 </div>
 </section>
 
@@ -75,7 +93,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 #tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:48px}
 #tiles a{text-decoration:none;font-size:22px;font-weight:600;display:block}
 #tiles div.shot{height:400px;overflow:hidden;border-radius:22px;background:var(--sky);padding:18px 18px 0;margin-bottom:14px;transition:transform .35s cubic-bezier(.2,.8,.2,1)}#tiles a:hover .shot{transform:translateY(-8px)}
-.mini{zoom:.5;background:#fff;border-radius:28px 28px 0 0;padding:20px;min-height:800px}.mini .grid{align-items:start}
+.mini{zoom:.5;border-radius:28px 28px 0 0;padding:20px;min-height:800px}.mini .grid{align-items:start}
 .mini .w.s{grid-column:span 6}.mini .w.m,.mini .w.l{grid-column:span 12}
 @media(max-width:760px){#tiles{grid-template-columns:minmax(0,1fr)}#tiles div.shot{height:300px}.mini{zoom:.62}}
 #close{min-height:86svh}#close h2{font-size:clamp(34px,5.6vw,60px);max-width:min(100%,14ch + 140px);padding:26px clamp(0px,6vw,70px) 0;text-align:center}
@@ -92,10 +110,9 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 .pills{display:inline-flex;background:#fff;border-radius:30px;padding:5px;box-shadow:0 12px 34px #06267e4d}
 .pills button{min-height:48px;padding:0 26px;border-radius:25px;font-weight:600;color:var(--ink);font-size:18px}.pills [aria-pressed=true]{background:var(--sky);color:#fff}
 #b-head{padding-bottom:26px;text-align:center;max-width:760px}#b-head h1{font-size:clamp(34px,5.4vw,58px)}
-#b-app{width:100%;max-width:1180px;margin-top:28px;background:#fff;color:#26221f;border-radius:20px;box-shadow:0 24px 60px #06267e59;display:grid;grid-template-columns:168px minmax(0,1fr);overflow:hidden;--pale:#f5f3f1;--line:#e2ddd8;--mute:#6b635c;--ink:#26221f}
+#b-app{width:100%;max-width:1180px;margin-top:28px;border-radius:20px;box-shadow:0 24px 60px #06267e59;display:grid;grid-template-columns:168px minmax(0,1fr);overflow:hidden}
 #b-side{background:#3b2430;color:#e9dde2;padding:18px 12px;font-size:15px}#b-side b{display:block;color:#fff;font-size:17px;padding:0 10px 14px}#b-side span{display:block;padding:9px 10px;border-radius:8px}#b-side span:first-of-type{background:#5a3a4a;color:#fff}
 #b-main{padding:16px;min-height:560px}
-#b-app .bar i,#b-app .w rect{background:#a23b62;fill:#a23b62}#b-app .w polygon{fill:#eac9d5}#b-app .w polyline{stroke:#a23b62}#b-app .w{border-radius:8px}
 #b-who{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}#b-who button{border:1.5px solid var(--line);border-radius:22px;padding:0 15px;font-size:16px}#b-who [aria-pressed=true]{border-color:#1a5cff;background:#1a5cff;color:#fff}
 #b-ask{display:flex;border:2px solid #1a5cff;border-radius:28px;padding:4px}#b-ask:focus-within{outline:3px solid #1a5cff55}
 #b-q{flex:1;border:0;background:none;outline:0;padding:0 16px;min-height:44px}#b-go{background:#1a5cff;color:#fff;border-radius:22px;padding:0 20px;font-weight:600}#b-go:disabled{opacity:.6}
@@ -110,7 +127,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 <div class="core">
 <div id="b-head"><h1>One dashboard, before and after</h1></div>
 <div class="pills" role="group" aria-label="Version of the dashboard"><button data-tab="before">Today</button><button data-tab="after">With Malleabo</button></div>
-<div id="b-app"><div id="b-side"><b>Fernhill Goods</b><span>Overview</span><span>Orders</span><span>Products</span><span>Customers</span><span>Settings</span></div>
+<div id="b-app" class="shop"><div id="b-side"><b>Fernhill Goods</b><span>Overview</span><span>Orders</span><span>Products</span><span>Customers</span><span>Settings</span></div>
 <div id="b-main"><div id="b-who" role="group" aria-label="Who is using it" hidden></div><form id="b-ask" hidden><input id="b-q" maxlength="500" autocomplete="off" aria-label="Ask to change this dashboard" placeholder="Ask to change this screen"><button id="b-go">Ask</button></form><p id="b-say" aria-live="polite"></p><div id="b-guess"></div><div class="grid" id="b-grid"></div><div id="b-asks" hidden></div></div></div>
 <p class="fine" id="b-fine">An invented shop with made-up data</p>
 </div>
@@ -130,7 +147,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 </div></section>
 
 <style>.end{background:var(--deep)}.end .in{display:grid;gap:24px;justify-items:start}</style>
-<section class="end"><div class="in"><h2>Try it on one screen first</h2><div class="go" style="display:flex;flex-wrap:wrap;gap:12px"><a href="#install">Read the install guide</a><a href="#home">Start from a blank page</a></div></div></section>
+<section class="end"><div class="in"><h2>Try it on one screen first</h2><div class="go" style="display:flex;flex-wrap:wrap;gap:12px"><a href="#install">Read the install guide</a><a href="#home">Try the live demo</a></div></div></section>
 </div>
 
 <div id="docs" hidden>
@@ -225,71 +242,15 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 </div></div></div>
 
 <script type="module">
-import { resolve, propose } from './core.js';
-import { catalogs, reply } from './shop.js';
-import { ask as send, surface, touched, esc } from './ui.js';
+import { esc, surface } from './ui.js';
 import { wind } from './wind.js';
 import { start, show, screenOf } from './before-after.js';
+import { start as home } from './home.js';
 const $ = i => document.getElementById(i);
-
-/* ---------- state: only deltas are kept ---------- */
-const KEY = 'malleabo-demo', blank = () => ({ ver: 1, deltas: [], chat: [], n: 0 });
-let S = blank(), busy = false; try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
-const now = () => resolve(catalogs[S.ver], S.deltas);
-function commit(ops, why) {
-  const tree = propose(catalogs[S.ver], S.deltas, ops);
-  S.deltas.push({ id: 'd' + ++S.n, base: S.ver, why: String(why || 'Change').slice(0, 90), ops }); save(); render(); return tree;
-}
-
-/* ---------- renderer ---------- */
-const paint = surface($('grid'));
-function render() {
-  const { tree, conflicts } = now(), on = S.chat.length > 0 || S.deltas.length > 0;
-  $('box').classList.toggle('on', on && tree.nodes.length > 0); $('app').hidden = !on;
-  paint(tree);
-  const m = S.chat.at(-1); $('reply').textContent = m?.text ?? 'Your saved screen.'; $('by').textContent = m?.by ?? ''; $('guess').innerHTML = (m?.options ?? []).map((o, i) => `<button type="button" class="guess" data-g="${i}">${esc(o.label)}</button>`).join('');
-  $('undo').disabled = busy || !S.deltas.length;
-  document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.ver));
-  $('log').innerHTML = S.deltas.length ? S.deltas.map(d => {
-    const bad = conflicts.filter(c => c.delta === d.id);
-    return `<div class="d${d.off ? ' off' : ''}"><label><input type="checkbox" id="t-${esc(d.id)}" data-d="${esc(d.id)}"${d.off ? '' : ' checked'}>${esc(d.why)}</label><code>${d.ops.map(o => esc(JSON.stringify(o))).join('<br>')}</code>${bad.length ? `<p class="bad">Set aside: ${esc(bad.map(c => c.message).join('; '))}</p>` : ''}</div>`;
-  }).reverse().join('') : '<div class="d"><label>Nothing saved yet</label><code>Ask the demo for something and its delta appears here.</code></div>';
-}
-
-/** Applies what the model worked out, or a guess the visitor picked. */
-function apply({ ops, undo }, why) {
-  if (undo) { if (!S.deltas.pop()) S.chat.at(-1).text = 'There\'s nothing to undo.'; S.last = []; } else { commit(ops, why); S.last = touched(ops); }
-}
-async function ask(q) {
-  if (busy || !(q = q.trim())) return;
-  $('q').value = ''; S.chat.push({ role: 'user', text: q }, { role: 'assistant', text: 'Thinking...' });
-  busy = true; $('go').disabled = true; render();
-  const t0 = performance.now(), m = S.chat.at(-1);
-  try {
-    const out = await send(S.ver, { text: q, deltas: S.deltas, last: S.last ?? [], version: S.ver });
-    Object.assign(m, { text: reply(out), options: out.options, asked: q });
-    if (out.kind === 'do') apply(out, q);
-    $('last').textContent = `Your last request took ${Math.round(performance.now() - t0)} ms, there and back.`;
-  } catch (e) { m.text = e.message; }
-  busy = false; $('go').disabled = false;
-  S.chat = S.chat.slice(-30); save(); render();
-}
-
-/* ---------- events ---------- */
-$('tips').innerHTML = ['How are sales doing?', 'Show top products and low stock', 'Put products first', 'Make it compact'].map(t => `<button type="button">${t}</button>`).join('');
-$('tips').onclick = e => { if (e.target.tagName === 'BUTTON') ask(e.target.textContent); };
-$('ask').onsubmit = e => { e.preventDefault(); ask($('q').value); };
-$('guess').onclick = e => { const m = S.chat.at(-1), g = m?.options?.[e.target.dataset.g]; if (!g || busy) return; Object.assign(m, { text: reply({ kind: 'do', ...g }), options: undefined }); apply(g, m.asked); save(); render(); };
-$('undo').onclick = () => { S.deltas.pop(); S.chat.push({ role: 'assistant', text: 'Undone.' }); save(); render(); };
-$('reset').onclick = () => { if (busy) return; S = blank(); save(); render(); $('q').focus(); };
-$('log').onchange = e => { const d = S.deltas.find(d => d.id === e.target.dataset.d); if (d) { d.off = !e.target.checked; save(); render(); $('t-' + d.id)?.focus(); } };
-document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (!busy) { S.ver = +b.dataset.v; save(); render(); } });
-if (S.chat.at(-1)?.text === 'Thinking...') S.chat.splice(-2);
-render();
+home();
 
 /* ---------- two views in one page: home, and before-and-after ---------- */
-wind($('wind'), $('hero'), $('say'), $('box'), $('fine'));
+wind($('wind'), $('hero'), $('say'), $('ask'), $('tips'));
 const once = new Set(), first = (id, run) => { if (!once.has(id)) { once.add(id); run(); } };
 function view() {
   const id = location.hash.slice(1), to = id && $(id), at = ['demo', 'docs'].find(v => to && $(v).contains(to)) ?? 'home';
@@ -302,8 +263,8 @@ function view() {
 /* Three real screens, drawn small from the same saved edits the before-and-after page uses. */
 function tiles() {
   const t = { pack: 'Packing orders', buy: 'Buying stock', ads: 'Running marketing' };
-  $('tiles').innerHTML = Object.entries(t).map(([id, label]) => `<a href="#demo" data-p="${id}"><div class="shot" aria-hidden="true"><div class="mini"><div class="grid"></div></div></div>${label}</a>`).join('');
-  document.querySelectorAll('#tiles a').forEach(a => { surface(a.querySelector('.grid'))(screenOf(a.dataset.p)); a.onclick = () => show(a.dataset.p); });
+  $('tiles').innerHTML = Object.entries(t).map(([id, label]) => `<a href="#demo" data-p="${id}"><div class="shot" aria-hidden="true"><div class="mini shop"><div class="grid"></div></div></div>${label}</a>`).join('');
+  document.querySelectorAll('#tiles a').forEach(a => { surface(a.querySelector('.grid'), a.querySelector('.mini'))(screenOf(a.dataset.p)); a.onclick = () => show(a.dataset.p); });
 }
 function spy() {
   const links = [...document.querySelectorAll('#d-nav a')], mark = () => { if ($('docs').hidden) return; const at = links.filter(a => $(a.hash.slice(1)).getBoundingClientRect().top < 140).at(-1) ?? links[0]; for (const a of links) a.classList.toggle('now', a === at); };

@@ -19,24 +19,25 @@ beforeEach(() => {
     if (q.type === 'noul') return [k, { type: 'noul', noul: .05 }];
     const choice = picks[k] ?? ['(unsaid)', '(absent)', 'missing', 'other'].find(o => o in q.criteria) ?? Object.keys(q.criteria)[0]; return [k, { type: 'choice', choice, probabilities: { [choice]: .95 } }];
   })) }; };
-  env = { AI: { run }, DB: d1(), DAILY_REQUESTS: '100', DAILY_PER_VISITOR: '60' };
+  env = { AI: { run }, DB: d1(), DAILY_CALLS: '100', DAILY_PER_VISITOR: '60' };
 });
 const post = (app, body = {}, ip = '203.0.113.5') => onRequestPost({ env, waitUntil: p => p, request: new Request('https://malleabo.test/api/ask?app=' + app, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ text: 'show visits', deltas: [], last: [], version: app === '2' ? 2 : 1, ...body }) }) });
 
 test('every demo answers, and its edits fit its own catalog', async () => {
-  picks = { intent: 'show', widget: 'Kpi: visits' };
-  for (const app of ['1', '2', 'before']) {
+  picks = { intent: 'show', widget: 'Kpi: aov' };
+  for (const app of ['1', '2']) {
     const r = await post(app); assert.equal(r.status, 200, app);
     const out = await r.json(), { tree } = resolve(catalogs[app], []);
-    assert.ok(propose(catalogs[app], [], out.ops, tree).nodes.some(n => n.props.metric === 'visits'));
-    assert.match(reply(out), /^Visits: [\d,]+ over 30 days, (up|down) [\d.]+%\.$/);
+    assert.ok(propose(catalogs[app], [], out.ops, tree).nodes.some(n => n.props.metric === 'aov'));
+    assert.match(reply(out, tree.settings), /^Average order: \$[\d.]+ over 30 days, (up|down) [\d.]+%\.$/);
+    assert.deepEqual(out.how[1], { title: 'Which widget shows that?', of: out.how[1].of, picks: [['Kpi: aov', 95]] });
   }
 });
 
 test('knows the screen the visitor has now', async () => {
   picks = { intent: 'remove', target: 'low' };
   const out = await (await post('1', { deltas: [{ id: 'a', base: 1, why: 'x', ops: [{ op: 'insert', id: 'low', type: 'LowStock' }] }] })).json();
-  assert.deepEqual(out.ops, [{ op: 'remove', id: 'low' }]); assert.equal(reply(out), 'Removed Low stock.');
+  assert.deepEqual(out.ops, [{ op: 'remove', id: 'low' }]); assert.equal(reply(out), 'Removed: Low stock.');
 });
 
 test('refuses unknown demos and bad input without spending anything', async () => {
@@ -46,17 +47,37 @@ test('refuses unknown demos and bad input without spending anything', async () =
   assert.equal(calls, 0);
 });
 
-test('stops at the daily limits', async () => {
-  env.DAILY_PER_VISITOR = 2; env.DAILY_REQUESTS = 3; picks = { intent: 'other' };
-  const from = async ip => (await post('1', {}, ip)).status;
-  assert.deepEqual([await from('2001:db8:1:2:a::1'), await from('2001:db8:1:2:b::9'), await from('2001:db8:1:2::3')], [200, 200, 429]);
-  assert.deepEqual([await from('198.51.100.1'), await from('198.51.100.2')], [200, 429]);
-  assert.equal(calls, 3);
+test('stops at the daily limits, and previews stop earlier', async () => {
+  env.DAILY_PER_VISITOR = '4'; env.DAILY_CALLS = '5'; picks = { intent: 'other' };
+  const from = async (ip, app = '1') => (await post(app, {}, ip)).status;
+  assert.deepEqual([await from('2001:db8:1:2:a::1'), await from('2001:db8:1:2:b::9', '1&live'), await from('2001:db8:1:2::3', '1&live'), await from('2001:db8:1:2::3', '1&live')], [200, 200, 200, 429]);
+  assert.deepEqual([await from('2001:db8:1:2::3'), await from('2001:db8:1:2::3')], [200, 429]);
+  assert.deepEqual([await from('198.51.100.1'), await from('198.51.100.2')], [200, 503]);
+  assert.equal(calls, 5);
+});
+
+test('the same question on the same screen is only asked once', async () => {
+  const kept = new Map(); globalThis.caches = { default: { match: async k => kept.get(k.url)?.clone(), put: async (k, r) => { kept.set(k.url, r); } } };
+  try {
+    picks = { intent: 'show', widget: 'Reviews' };
+    const [a, b] = [await (await post('1')).json(), await (await post('1', {}, '198.51.100.7')).json()];
+    assert.deepEqual(b, { ...a, cached: true }); assert.equal(calls, 1);
+    await post('1', { text: 'something else' }); assert.equal(calls, 2);
+  } finally { delete globalThis.caches; }
+});
+
+test('the tour is made of edits that fit, one after the other', async () => {
+  const deltas = [], { default: tour } = await import('../public/tour.js');
+  assert.ok(tour.length >= 5);
+  for (const { text, steps } of tour) {
+    for (const { at, out } of steps) { assert.ok(at <= text.length); propose(catalogs[1], deltas, out.ops); }
+    assert.equal(steps.at(-1).at, text.length); deltas.push({ id: text, base: 1, why: text, ops: steps.at(-1).out.ops });
+  }
 });
 
 test('the limits are strings, because Pages drops numbers when it deploys', () => {
   const config = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
-  for (const name of ['DAILY_REQUESTS', 'DAILY_PER_VISITOR']) assert.match(config, new RegExp(`"${name}": "\\d+"`));
+  for (const name of ['DAILY_CALLS', 'DAILY_PER_VISITOR']) assert.match(config, new RegExp(`"${name}": "\\d+"`));
 });
 
 test('says so when the free AI allowance is used up', async () => {
@@ -67,7 +88,7 @@ test('says so when the free AI allowance is used up', async () => {
 });
 
 test('every outcome has something to say, and every widget draws', () => {
-  for (const o of [{ kind: 'ask', options: [] }, { kind: 'same', label: 'x' }, { kind: 'cant', reason: 'missing' }, { kind: 'cant', reason: 'off-topic' }, { kind: 'do', label: 'Show Low stock. Remove Orders list', ops: [{ op: 'insert', type: 'LowStock' }, { op: 'remove', id: 'o' }], unsure: ['x'] }]) assert.ok(reply(o).length > 10);
-  assert.equal(reply({ kind: 'do', label: 'Show Low stock. Remove Orders list', ops: [{}, {}], unsure: ['juggle'] }), 'Here you go: Low stock. Removed Orders list. I wasn\'t sure about "juggle".');
-  for (const c of Object.values(catalogs)) for (const [type, d] of Object.entries(c.widgets)) assert.equal(draw[type](d.defaults).length, 2);
+  for (const o of [{ kind: 'ask', options: [] }, { kind: 'same', label: 'x' }, { kind: 'cant', reason: 'missing' }, { kind: 'cant', reason: 'absent' }, { kind: 'cant', reason: 'off-topic' }, { kind: 'do', label: 'Show Low stock. Remove Orders list', ops: [{ op: 'insert', type: 'LowStock' }, { op: 'remove', id: 'o' }], unsure: ['x'] }]) assert.ok(reply(o).length > 10);
+  assert.equal(reply({ kind: 'do', label: 'Show Low stock. Remove Orders list', ops: [{}, {}], unsure: ['juggle'] }), 'Here you go: Low stock. Removed: Orders list. I wasn\'t sure about "juggle".');
+  for (const c of Object.values(catalogs)) for (const [type, d] of Object.entries(c.widgets)) for (const period of c.settings.period.values) { const [title, html] = draw[type](d.defaults, { period }); assert.ok(title && !/undefined|NaN/.test(title + html), type); }
 });

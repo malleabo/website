@@ -6,7 +6,15 @@ export function defineCatalog(catalog) {
             throw new Error(`${name} needs at least one size`);
         for (const [prop, value] of Object.entries(def.defaults))
             checkProp(def, prop, value);
+        for (const [prop, meanings] of Object.entries(def.meanings ?? {})) {
+            const spec = own(def.props, prop), odd = Object.keys(meanings).find((v) => !Array.isArray(spec) || !spec.map(String).includes(v));
+            if (odd)
+                throw new Error(`${name}: a meaning for "${odd}", which isn't a value of ${prop}`);
+        }
     }
+    for (const [name, { values }] of Object.entries(catalog.settings ?? {}))
+        if (!values.length)
+            throw new Error(`setting ${name} needs at least one value`);
     if (catalog.base) {
         const tree = emptyTree();
         for (const node of catalog.base.nodes) {
@@ -46,7 +54,7 @@ export function restrict(catalog, grants) {
         const grant = own(grants, name);
         if (!grant)
             continue;
-        const props = { ...def.props }, defaults = { ...def.defaults };
+        const props = { ...def.props }, defaults = { ...def.defaults }, meanings = { ...def.meanings };
         const fits = grant === true || Object.entries(grant).every(([prop, limit]) => {
             const spec = own(def.props, prop);
             if (spec && limit === true)
@@ -55,12 +63,14 @@ export function restrict(catalog, grants) {
             if (!left)
                 return false;
             props[prop] = left;
+            if (meanings[prop] && Array.isArray(left))
+                meanings[prop] = Object.fromEntries(Object.entries(meanings[prop]).filter(([v]) => left.map(String).includes(v)));
             if (!allowed(left, defaults[prop]))
                 defaults[prop] = "min" in left ? left.min : left[0];
             return true;
         });
         if (fits)
-            widgets[name] = { ...def, props, defaults };
+            widgets[name] = { ...def, props, defaults, ...(def.meanings && { meanings }) };
     }
     const full = whole.get(catalog) ?? catalog, mine = { ...catalog, widgets };
     whole.set(mine, full);
@@ -172,6 +182,15 @@ function apply(tree, op, catalog) {
         tree.density = op.value;
         return;
     }
+    if (op.op === "setting") {
+        const setting = own(catalog.settings, op.name);
+        if (!setting)
+            throw new Error(`no setting "${op.name}"`);
+        if (!setting.values.includes(op.value))
+            throw new Error(`${op.name} must be ${setting.values.join(" | ")}`);
+        tree.settings = { ...tree.settings, [op.name]: op.value };
+        return;
+    }
     if (op.op === "insert") {
         const def = widget(catalog, op.type);
         if (!/^[a-z][a-z0-9-]{0,30}$/.test(op.id ?? "") || op.id === "start")
@@ -268,6 +287,8 @@ export function resolve(catalog, deltas, base) {
 /** Replays deltas on the unrestricted catalog, and remembers which op added each widget. */
 function replay(mine, deltas, base) {
     const catalog = whole.get(mine) ?? mine, tree = structuredClone(base ?? catalog.base ?? emptyTree());
+    if (catalog.settings)
+        tree.settings = { ...Object.fromEntries(Object.entries(catalog.settings).map(([name, s]) => [name, s.values[0]])), ...tree.settings };
     const conflicts = [], added = new Map();
     for (const delta of deltas) {
         if (delta.off)
@@ -296,7 +317,7 @@ export function propose(catalog, deltas, ops, base) {
     const { tree } = replay(catalog, deltas, base), hides = (n) => whole.has(catalog) && !visible(catalog, n);
     ops.forEach((op, i) => {
         try {
-            const named = [op.op === "insert" || op.op === "density" ? undefined : op.id, op.op === "insert" || op.op === "move" ? op.after : undefined];
+            const named = [op.op === "insert" || op.op === "density" || op.op === "setting" ? undefined : op.id, op.op === "insert" || op.op === "move" ? op.after : undefined];
             const secret = tree.nodes.find((n) => named.includes(n.id) && hides(n));
             if (secret)
                 throw new Error(`no widget "${secret.id}"`);
