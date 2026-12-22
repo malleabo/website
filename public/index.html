@@ -125,8 +125,8 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 </style>
 <section class="white" id="fit"><div class="in">
 <h2>Your app stays yours</h2>
-<div id="parts"><div><h3>What you keep</h3><p><b>Your React components</b>Same code, same styling. The demo above keeps the shop's own colors.</p><p><b>Your API and permissions</b>Widgets fetch data as they do now. Hiding a widget is never treated as access control.</p><p><b>Your database</b>Edits are saved in one Postgres table that you own.</p></div>
-<div><h3>What you add</h3><p><b>A wrapper per widget</b>It says what users may change.</p><p><b>One API route</b>It checks every edit before saving.</p><p><b>One check in CI</b>It stops releases that break saved screens.</p></div></div>
+<div id="parts"><div><h3>What you keep</h3><p><b>Your React components</b>Same code, same styling. The demo above keeps the shop's own colors.</p><p><b>Your API and permissions</b>Widgets fetch data as they do now. Hiding a widget is never treated as access control.</p><p><b>Your data</b>Edits stay in the user's browser, or in a table that you own.</p></div>
+<div><h3>What you add</h3><p><b>A wrapper per widget</b>It says what users may change.</p><p><b>A place to save</b>Browser storage, or one API route.</p><p><b>One check in CI</b>It stops releases that break saved screens.</p></div></div>
 </div></section>
 
 <style>.end{background:var(--deep)}.end .in{display:grid;gap:24px;justify-items:start}</style>
@@ -155,7 +155,7 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 </style>
 <div id="d-top"><nav><b><a href="#home">Malleabo</a></b><a href="#demo">Before and after</a></nav></div>
 <div id="d-wrap">
-<div id="d-nav" role="navigation" aria-label="Docs"><a href="#start">Overview</a><a href="#install">Install</a><a href="#deltas">Deltas</a><a href="#catalog">Catalog</a><a href="#react">React</a><a href="#route">API route</a><a href="#models">Models</a><a href="#releases">Releases</a><a href="#rollout">Rollout</a></div>
+<div id="d-nav" role="navigation" aria-label="Docs"><a href="#start">Overview</a><a href="#install">Install</a><a href="#deltas">Deltas</a><a href="#catalog">Catalog</a><a href="#react">React</a><a href="#saving">Saving</a><a href="#models">Models</a><a href="#releases">Releases</a><a href="#rollout">Rollout</a></div>
 <div id="d-main">
 
 <section id="start"><h1>Malleabo docs</h1>
@@ -183,10 +183,15 @@ h1{font-size:clamp(38px,6.6vw,68px);line-height:1.02;letter-spacing:-.03em;text-
 <table><tr><th>Field</th><th>What it is</th></tr><tr><td><code>tree</code></td><td>The screen to draw</td></tr><tr><td><code>ready</code></td><td>True once saved edits have loaded. Your base screen shows until then.</td></tr><tr><td><code>error</code></td><td>Why the last load failed, or <code>null</code></td></tr><tr><td><code>reload()</code></td><td>Loads saved edits again</td></tr><tr><td><code>commit(ops, why)</code></td><td>Checks and saves a change</td></tr><tr><td><code>undo()</code></td><td>Removes the newest change</td></tr><tr><td><code>setOff(id, off)</code></td><td>Switches one change off or on</td></tr><tr><td><code>deltas</code></td><td>The user's saved changes</td></tr><tr><td><code>conflicts</code></td><td>Ops that no longer fit. Show these to the user.</td></tr></table>
 <h3>Surface</h3><p>Draws <code>tree</code> with your <code>components</code>. Values passed in <code>app</code> reach only the widgets that list them as <code>fixed</code>. If one widget crashes, the rest of the page keeps working.</p></section>
 
-<section id="route"><h2>API route</h2>
+<section id="saving"><h2>Saving</h2>
+<p>The <code>store</code> setting decides where edits are kept. Nothing else in your app changes, but switching later doesn't move edits that are already saved.</p>
+<table><tr><th>Store</th><th>Edits are kept</th><th>Needs a server</th></tr><tr><td><code>browserStore()</code></td><td>In this browser. Clearing it removes them, and other devices don't see them.</td><td>No</td></tr><tr><td><code>httpStore(url)</code></td><td>On your server, so they follow the user's login</td><td>Yes</td></tr></table>
+<h3>On your server</h3>
 <p><code>createHandler</code> serves all four methods from one route. It takes the user from your session and ignores any user the browser names. Your own data endpoints still need their own permission checks: hiding a widget is not access control.</p>
 <table><tr><th>Method</th><th>What it does</th></tr><tr><td><code>GET</code></td><td>Lists the user's deltas</td></tr><tr><td><code>POST</code></td><td>Checks and saves one delta</td></tr><tr><td><code>PATCH</code></td><td>Switches a delta off or on</td></tr><tr><td><code>DELETE</code></td><td>Undoes the newest delta</td></tr></table>
-<table><tr><th>Status</th><th>Meaning</th></tr><tr><td><code>401</code></td><td>No signed-in user</td></tr><tr><td><code>409</code></td><td>Another device saved first. Reload and try again.</td></tr><tr><td><code>422</code></td><td>The change isn't allowed, or the app was updated since the page loaded</td></tr></table></section>
+<table><tr><th>Status</th><th>Meaning</th></tr><tr><td><code>401</code></td><td>No signed-in user</td></tr><tr><td><code>409</code></td><td>Another device saved first. Reload and try again.</td></tr><tr><td><code>422</code></td><td>The change isn't allowed, or the app was updated since the page loaded</td></tr></table>
+<h3>In another language</h3>
+<p>Any backend can store edits. It keeps a list of JSON deltas per user and answers those four requests. It doesn't have to know your catalog, because the browser checks saved edits again when it loads them. The full description is <code>docs/save-api.md</code> in the framework repo.</p></section>
 
 <section id="models"><h2>Models</h2>
 <p>Bring any model that can call tools. <code>patchTool</code> is the only tool it needs to change the screen, and it works under the same catalog rules as everyone else.</p>
@@ -325,10 +330,10 @@ export const { catalog, components } = catalogFrom(
     }),
   },
 );`],
-    ['Swap in the surface', 'It draws your base screen, then each user\'s edits on top. Tie enabled to a feature flag.', 'Dashboard.tsx', `import { httpStore } from "@malleabo/core/http";
+    ['Swap in the surface', 'It draws your base screen, then each user\'s edits on top. This saves edits in the browser, so there is nothing to set up. Tie enabled to a feature flag.', 'Dashboard.tsx', `import { browserStore } from "@malleabo/core";
 import { Surface, useMalleabo } from "@malleabo/react";
 
-const store = httpStore("/api/malleabo");
+const store = browserStore();
 
 export function Dashboard({ user, storeId, enabled }) {
   const ui = useMalleabo({
@@ -342,7 +347,7 @@ export function Dashboard({ user, storeId, enabled }) {
     />
   );
 }`],
-    ['Add one API route', 'It takes the user from your session and refuses anything outside the catalog. Create the table once with the schema from the postgres package.', 'app/api/malleabo/route.ts', `import { createHandler } from "@malleabo/core/http";
+    ['Save on your server, if you like', 'Do this when edits should follow the user to other devices. Set store to httpStore("/api/malleabo") from @malleabo/core/http, and add this route. It takes the user from your session and refuses anything outside the catalog. Create the table once with the schema from the postgres package.', 'app/api/malleabo/route.ts', `import { createHandler } from "@malleabo/core/http";
 import { postgresStore } from "@malleabo/postgres";
 
 const handle = createHandler({

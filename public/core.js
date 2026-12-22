@@ -1,4 +1,4 @@
-/** Malleabo core: a base UI plus replayable deltas. No framework, no I/O. */
+/** Malleabo core: a base UI plus replayable deltas. No framework, and no I/O outside `browserStore`. */
 export const emptyTree = () => ({ density: "comfortable", nodes: [] });
 export function defineCatalog(catalog) {
     for (const [name, def] of Object.entries(catalog.widgets)) {
@@ -192,26 +192,29 @@ export class StaleError extends Error {
         super("Another device saved a change first. Reload and try again.");
     }
 }
+/**
+ * Keeps deltas in this browser, with no server. They don't follow the user to another device, and
+ * clearing site data removes them. Pass `sessionStorage` to forget them when the tab closes.
+ */
+export function browserStore(storage) {
+    const box = () => storage ?? localStorage; // looked up on use, so this can be created during server rendering
+    const name = (key) => `malleabo:${JSON.stringify([key.app, key.user])}`;
+    const read = (key) => JSON.parse(box().getItem(name(key)) ?? "[]");
+    const write = (key, deltas) => box().setItem(name(key), JSON.stringify(deltas));
+    return {
+        list: async (key) => read(key),
+        append: async (key, delta, seen) => {
+            const deltas = read(key);
+            if ((deltas.at(-1)?.id ?? null) !== seen)
+                throw new StaleError();
+            write(key, [...deltas, delta]);
+        },
+        setOff: async (key, id, off) => write(key, read(key).map((d) => (d.id === id ? { ...d, off } : d))),
+        undo: async (key) => write(key, read(key).slice(0, -1)),
+    };
+}
+/** Keeps deltas until the page or process ends. For tests and previews. */
 export function memoryStore() {
     const rows = new Map();
-    const get = (k) => {
-        const id = JSON.stringify([k.app, k.user]);
-        if (!rows.has(id))
-            rows.set(id, []);
-        return rows.get(id);
-    };
-    return {
-        list: async (key) => structuredClone(get(key)),
-        append: async (key, delta, seen) => {
-            if ((get(key).at(-1)?.id ?? null) !== seen)
-                throw new StaleError();
-            get(key).push(structuredClone(delta));
-        },
-        setOff: async (key, id, off) => {
-            const delta = get(key).find((d) => d.id === id);
-            if (delta)
-                delta.off = off;
-        },
-        undo: async (key) => void get(key).pop(),
-    };
+    return browserStore({ getItem: (k) => rows.get(k) ?? null, setItem: (k, v) => void rows.set(k, v) });
 }
