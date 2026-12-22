@@ -4,7 +4,7 @@ import { catalogs, reply as say } from './shop.js';
 import { ask as send, esc, surface, touched } from './ui.js';
 const $ = i => document.getElementById(i);
 
-const catalog = openPage(catalogs[1]);
+const catalog = openPage(catalogs.before);
 const rm = (...ids) => ids.map(id => ({ op: 'remove', id })), set = (id, prop, value) => ({ op: 'set', id, prop, value }), add = (id, type, size, props, after) => ({ op: 'insert', id, type, size, props, ...(after && { after }) }), page = (name, value) => ({ op: 'setting', name, value });
 const people = {
   pack: ['Packs orders', [
@@ -35,7 +35,7 @@ export function show(id) { if (busy) return; after = true; who = id; at = 'overv
 
 let after = false, who = 'pack', edits = fresh(), reply = '', guesses = [], last = [], busy = false, count = 0;
 export function start() {
-  let at = 'overview'; const paint = surface($('b-grid'), $('b-app'), ({ open, pin, unpin }) => { if (busy) return; if (open) at = open; else if (after) edits[who].push({ id: 'x' + ++count, base: 1, why: (pin ? 'Add ' : 'Remove ') + (pin ?? unpin), page: at, ops: [{ op: pin ? 'pin' : 'unpin', page: pin ?? unpin }] }); reply = ''; render(); }), view = () => openPage(catalogs[1], at);
+  let at = 'overview'; const paint = surface($('b-grid'), $('b-app'), ({ open, pin, unpin }) => { if (busy) return; const pinned = open && resolve(view(), after ? edits[who] : []).tree.pills.includes(open); if (after && !pinned) edits[who].push({ id: 'x' + ++count, base: 1, why: (open ? 'Open ' : pin ? 'Add ' : 'Remove ') + (open ?? pin ?? unpin), page: at, ops: [{ op: unpin ? 'unpin' : 'pin', page: open ?? pin ?? unpin }] }); if (open) at = open; reply = ''; render(); }), view = () => openPage(catalogs.before, at);
   const render = () => {
     const { tree } = resolve(view(), after ? edits[who] : []);
     $('b-app').classList.toggle('after', after);
@@ -45,7 +45,7 @@ export function start() {
     $('b-say').textContent = after ? reply || intro[who] : 'Everyone gets the same nine widgets, whatever their job is.';
     $('b-guess').innerHTML = after ? guesses.map((g, i) => `<button type="button" class="guess" data-g="${i}">${esc(g.label)}</button>`).join('') : ''; $('b-go').disabled = busy;
     $('b-asks').innerHTML = edits[who].length ? '<b>Requests behind this screen</b>' + edits[who].map(d => `<label><input type="checkbox" id="b-${esc(d.id)}" data-d="${esc(d.id)}"${d.off ? '' : ' checked'}>${esc(d.why)}</label>`).join('') + '<button type="button" id="b-reset">Reset</button>' : '';
-    paint(tree, after ? last : [], { page: at, pages: listPages(catalogs[1], tree).map(p => after ? p : { ...p, movable: false }) });
+    paint(tree, after ? last : [], { page: at, pages: listPages(catalogs.before, tree).map(p => after ? p : { ...p, movable: false }) });
   };
   const commit = (ops, why) => { const tree = propose(view(), edits[who], ops); edits[who].push({ id: 'x' + ++count, base: 1, page: at, why: String(why || 'Change').slice(0, 90), ops }); render(); return tree; };
   const pick = id => { if (busy) return; who = id; at = 'overview'; reply = ''; guesses = []; last = []; $('b-q').value = ''; render(); };
@@ -61,7 +61,7 @@ export function start() {
     if (!(q = q.trim()) || busy) return; guesses = []; asked = q;
     busy = true; reply = 'Thinking...'; render();
     try {
-      const out = await send('1', { text: q, deltas: edits[who], last, version: 1, page: at });
+      const out = await send('before', { text: q, deltas: edits[who], last, version: 1, page: at });
       guesses = out.options ?? []; reply = say(out, resolve(view(), edits[who]).tree.settings);
       if (out.kind === 'do') apply(out, q);
     } catch (e) { reply = e.message; }

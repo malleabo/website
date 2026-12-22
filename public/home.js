@@ -5,14 +5,14 @@ import { ask as send, calm, esc, surface, touched, voice } from './ui.js';
 import recorded from './tour.js';
 const $ = i => document.getElementById(i);
 
-const KEY = 'malleabo-demo-3', blank = () => ({ ver: 1, deltas: [], n: 0, last: [], page: 'overview' });
+const KEY = 'malleabo-demo-5', blank = () => ({ ver: 1, deltas: [], n: 0, last: [], page: 'home' });
 let S = blank(), busy = false, said = '', options = [], asked = '', how = null, tour = null;
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 /* A shared screen: the edits are in the link. They are checked against the catalog like any others. */
 let shared = location.hash.match(/^#s=([\w-]+)$/);
 if (shared) try {
   const [ver, edits] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(shared[1].replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)))); if (!Object.hasOwn(catalogs, ver)) throw 0;
-  S = { ...blank(), ver, deltas: edits.slice(0, 60).map(([why, ops, page], i) => ({ id: 'd' + (i + 1), base: ver, why: String(why).slice(0, 90), page: String(page ?? 'overview'), ops: [ops].flat() })), n: edits.length }; said = 'Someone shared this screen with you. Change it as you like.';
+  S = { ...blank(), ver, deltas: edits.slice(0, 60).map(([why, ops, page], i) => ({ id: 'd' + (i + 1), base: ver, why: String(why).slice(0, 90), page: String(page ?? 'home'), ops: [ops].flat() })), n: edits.length }; said = 'Someone shared this screen with you. Change it as you like.';
 } catch { said = 'That link didn\'t work, so here is the usual screen.'; }
 const save = () => { if (shared) { shared = null; history.replaceState(null, '', location.pathname); } try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const catalog = () => openPage(catalogs[S.ver], S.page), now = () => resolve(catalog(), S.deltas);
@@ -20,9 +20,9 @@ const after = out => { try { return propose(catalog(), S.deltas, out.ops); } cat
 
 /** Requests worth trying. Those that wouldn't change the current screen aren't offered, and a locked page only gets those that work anywhere. */
 export const TIPS = [
-  ['When are we busiest?', (t, p) => !has(t, 'BusyHours') && !locked(p)], ['Open the orders page', (t, p) => p !== 'orders'], ['Add marketing to my sidebar', t => !t.pills.includes('marketing') && has(t, 'Sidebar')], ['Put products first', (t, p) => t.nodes.find(n => !n.side)?.id !== 'products' && !locked(p)],
-  ['Make it dark', t => t.settings.theme === 'light'], ['Show the sidebar', t => !has(t, 'Sidebar')], ['Put the sidebar on the right', t => side(t) === 'left'], ['Show reviews and hide the map', (t, p) => !has(t, 'Reviews') && has(t, 'WorldMap') && !locked(p)],
-  ['Sunset colors, last 90 days', t => t.settings.theme !== 'sunset' || t.settings.period !== '90 days'], ['Where do we lose people at checkout?', (t, p) => !has(t, 'Funnel') && !locked(p)], ['Back to the overview', (t, p) => p !== 'overview'], ['Move the sidebar to the top', t => side(t) === 'right'],
+  ['Show sales, reviews and low stock', (t, p) => !t.nodes.some(n => !n.side) && !locked(p)], ['Add orders and stock to my sidebar', t => !t.pills.includes('orders') && !t.pills.includes('stock') && has(t, 'Sidebar')], ['Put stock first in my sidebar', t => t.pills.length > 1 && t.pills.includes('stock') && t.pills[0] !== 'stock' && has(t, 'Sidebar')], ['When are we busiest?', (t, p) => !has(t, 'BusyHours') && !locked(p)], ['Put products first', (t, p) => t.nodes.find(n => !n.side)?.id !== 'products' && !locked(p)],
+  ['Make it dark', t => t.settings.theme === 'light'], ['Open the orders page', (t, p) => p !== 'orders' && t.pills.includes('orders')], ['Show the sidebar', t => !has(t, 'Sidebar')], ['Put the sidebar on the right', t => side(t) === 'left'], ['Show reviews and hide the map', (t, p) => !has(t, 'Reviews') && has(t, 'WorldMap') && !locked(p)],
+  ['Sunset colors, last 90 days', t => t.settings.theme !== 'sunset' || t.settings.period !== '90 days'], ['Where do we lose people at checkout?', (t, p) => !has(t, 'Funnel') && !locked(p)], ['Show me marketing', t => !t.pills.includes('marketing')], ['Go back home', (t, p) => p !== 'home'], ['Move the sidebar to the top', t => side(t) === 'right'],
   ['Who is on the site right now?', (t, p) => !has(t, 'LiveNow') && !locked(p)], ['Hide the sidebar', t => has(t, 'Sidebar')], ['Make it candy', t => t.settings.theme !== 'candy'], ['Light colors please', t => t.settings.theme !== 'light'],
 ];
 const locked = p => catalogs[1].pages[p]?.malleable === false, side = t => t.nodes.find(n => n.type === 'Sidebar')?.side;
@@ -35,14 +35,14 @@ function render() {
   paint(shown, tour?.glow ?? glow, { page, pages: listPages(catalogs[tour ? 1 : S.ver], shown) });
   $('reply').textContent = tour ? tour.say : said || (locked(S.page) ? 'The shop has locked this page. You can still change the colors and the sidebar.' : 'Type what you need above, or say it.');
   $('guess').innerHTML = tour ? '' : options.map((o, i) => `<button type="button" class="guess" data-g="${i}">${esc(o.label)}</button>`).join('');
-  $('undo').disabled = busy || !S.deltas.length || !!tour; $('reset').disabled = $('share').disabled = !S.deltas.length || !!tour;
+  $('blank').hidden = shown.nodes.some(n => !n.side); $('undo').disabled = busy || !S.deltas.length || !!tour; $('reset').disabled = $('share').disabled = !S.deltas.length || !!tour;
   $('tips').innerHTML = tour ? '<button type="button" data-stop>Try it yourself</button>' : TIPS.filter(([, fits]) => fits(tree, S.page)).slice(0, 4).map(([t]) => `<button type="button">${t}</button>`).join('');
   const h = tour?.how ?? how;
   $('how').innerHTML = h ? `<b>${h.ms ? `Decided in ${h.ms} ms` : 'How it decided'}</b>` + h.map(q => `<div><p>${q.title} <span>${q.of} options</span></p>${q.picks.map(([o, p]) => `<div class="pick"><i style="width:${p}%"></i><span>${esc(o.replace(/[()]/g, ''))}</span><em>${p}%</em></div>`).join('')}</div>`).join('') : '';
   document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.ver));
   $('log').innerHTML = S.deltas.length ? S.deltas.map(d => {
     const bad = conflicts.filter(c => c.delta === d.id);
-    return `<div class="d${d.off ? ' off' : ''}"><label><input type="checkbox" id="t-${esc(d.id)}" data-d="${esc(d.id)}"${d.off ? '' : ' checked'}>${esc(d.why)}</label><code>${d.page !== 'overview' ? `<i>${esc(d.page)}</i><br>` : ''}${d.ops.map(o => esc(JSON.stringify(o))).join('<br>')}</code>${bad.length ? `<p class="bad">Set aside: ${esc(bad.map(c => c.message).join('; '))}</p>` : ''}</div>`;
+    return `<div class="d${d.off ? ' off' : ''}"><label><input type="checkbox" id="t-${esc(d.id)}" data-d="${esc(d.id)}"${d.off ? '' : ' checked'}>${esc(d.why)}</label><code>${d.page !== 'home' ? `<i>${esc(d.page)}</i><br>` : ''}${d.ops.map(o => esc(JSON.stringify(o))).join('<br>')}</code>${bad.length ? `<p class="bad">Set aside: ${esc(bad.map(c => c.message).join('; '))}</p>` : ''}</div>`;
   }).reverse().join('') : '<div class="d"><label>Nothing saved yet</label><code>Ask the demo for something and its delta appears here.</code></div>';
 }
 const timed = out => out.how && Object.assign([...out.how], { ms: out.cached ? 0 : out.ms }); // an answer from the cache says nothing about speed
@@ -58,13 +58,15 @@ function apply(out, why) {
 /** Takes back the newest change, and opens the page it was on, so the visitor sees it. */
 function undo() {
   const d = S.deltas.pop(); if (!d) { said = 'There\'s nothing to undo.'; return; }
-  if (d.ops.some(op => changesPage(catalog(), now().tree, op))) S.page = d.page;
+  if (d.ops.some(op => changesPage(catalog(), now().tree, op) || op.op === 'pin' && op.page === S.page)) S.page = d.page; // back to where it was made
   said = 'Undone.'; S.last = glow = [];
 }
 /** A click in the sidebar. */
 function click({ open, pin, unpin }) {
   stop(); if (busy) return; options = []; glow = []; how = null;
-  if (open) { S.page = open; said = ''; } else { const op = pin ? 'pin' : 'unpin', page = pin ?? unpin, { name } = listPages(catalog(), now().tree).find(p => p.id === page); apply({ kind: 'do', label: pin ? `Add ${name} to the sidebar` : `Take ${name} out of the sidebar`, ops: [{ op, page }] }, pin ? `Add ${name}` : `Remove ${name}`); }
+  const page = open ?? pin ?? unpin, { name, pinned, movable } = listPages(catalog(), now().tree).find(p => p.id === page);
+  if (open && (pinned || !movable)) { S.page = open; said = ''; } // opening a page also gives it its pill
+  else apply({ kind: 'do', label: open ? `Open ${name}` : pin ? `Add ${name} to the sidebar` : `Take ${name} out of the sidebar`, ops: [{ op: unpin ? 'unpin' : 'pin', page }], go: open }, `${open ? 'Open' : pin ? 'Add' : 'Remove'} ${name}`);
   save(); render();
 }
 async function ask(text) {
@@ -81,7 +83,7 @@ async function ask(text) {
 /* ---------- the tour: real requests and the model's real answers, replayed until the visitor takes over ---------- */
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function play() {
-  const mine = tour = { say: 'Watch what a few requests do.', tree: now().tree, glow: [], page: 'overview' }, live = () => tour === mine; let deltas = [];
+  const mine = tour = { say: 'Watch what a few requests do.', tree: now().tree, glow: [], page: 'home' }, live = () => tour === mine; let deltas = [];
   render(); await wait(1500);
   for (const { text, out } of recorded) {
     for (let i = 1; i <= text.length; i++) { if (!live()) return; $('q').value = text.slice(0, i); await wait(text[i - 1] === ' ' ? 75 : 38); }
@@ -90,7 +92,7 @@ async function play() {
     await wait(1900); if (!live()) return;
     deltas = [...deltas, { id: 't' + deltas.length, base: 1, why: text, page: was, ops: out.ops }]; mine.glow = []; render(); await wait(400);
   }
-  await wait(1200); if (live()) stop();
+  await wait(1600); if (live()) stop();
 }
 function stop() { if (!tour) return; tour = null; $('q').value = ''; said = 'Your turn. Type what you need, or say it.'; render(); }
 

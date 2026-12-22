@@ -17,13 +17,13 @@ export function surface(grid, frame = grid, act = () => {}) {
   let tree = { nodes: [] }, shown = '', first = true;
   // Side widgets, such as the sidebar, go around the grid.
   const box = document.createElement('div'), side = Object.fromEntries(['top', 'left', 'right'].map(s => { const e = document.createElement('div'); e.className = 'side ' + s; return [s, e]; }));
-  box.className = 'frame'; grid.before(box); box.append(side.top, side.left, grid, side.right);
+  box.className = 'frame'; grid.before(box); const mid = document.createElement('div'); mid.className = 'mid'; mid.append(grid, ...[...frame.querySelectorAll('#blank')]); box.append(side.top, side.left, mid, side.right);
   box.addEventListener('click', e => { const b = e.target.closest('[data-open],[data-pin],[data-unpin]'); if (b) act(b.dataset); });
   const edge = (nodes, nav, glow) => {
     const old = new Map([...box.querySelectorAll('.side > section')].map(e => [e.dataset.id, e])), was = new Map([...old].map(([k, e]) => [k, e.getBoundingClientRect()]));
     for (const e of Object.values(side)) e.replaceChildren(...nodes.filter(n => side[n.side] === e).map(n => {
       const k = JSON.stringify([n.type, n.props, nav]); let w = old.get(n.id);
-      if (w?.dataset.k !== k) { w = document.createElement('section'); w.dataset.id = n.id; w.dataset.k = k; const [title, html] = draw[n.type](n.props, tree.settings, nav); w.innerHTML = `<h3>${esc(title)}</h3>${html}`; }
+      if (w?.dataset.k !== k) { w = document.createElement('section'); w.dataset.id = n.id; w.dataset.k = k; const [title, html] = draw[n.type](n.props, tree.settings, nav); w.innerHTML = (title && `<h3>${esc(title)}</h3>`) + html; }
       w.className = 'edge' + (glow.includes(n.id) ? ' glow' : ''); return w;
     }));
     if (!calm.matches && !first) for (const e of box.querySelectorAll('.side > section')) { const a = was.get(e.dataset.id), b = e.getBoundingClientRect(); if (!a || a.x !== b.x || a.y !== b.y) e.animate(a ? [{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px)` }, { transform: 'none' }] : [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: EASE }); }
@@ -37,7 +37,7 @@ export function surface(grid, frame = grid, act = () => {}) {
     const period = tree.settings?.period; shown = sig; tree = next;
     grid.classList.toggle('dense', tree.density === 'compact'); frame.dataset.theme = tree.settings?.theme ?? 'light';
     const at0 = new Map([...grid.children].map(e => [e, e.getBoundingClientRect()])), onPage = tree.nodes.filter(n => !n.side);
-    edge(tree.nodes.filter(n => n.side), { page: nav.page, pills: (tree.pills ?? []).map(id => nav.pages.find(p => p.id === id)).filter(Boolean), more: nav.pages.filter(p => p.movable && !p.pinned) }, glow);
+    edge(tree.nodes.filter(n => n.side), { page: nav.page, home: nav.pages[0]?.id, pills: (tree.pills ?? []).map(id => nav.pages.find(p => p.id === id)).filter(Boolean), more: nav.pages.filter(p => p.movable && !p.pinned) }, glow);
     const old = new Map([...grid.children].filter(e => !e.inert).map(e => [e.dataset.id, e])), was = new Map([...old].map(([k, e]) => [k, at0.get(e)])), fresh = [];
     const now = onPage.map(n => {
       const k = JSON.stringify([n.type, n.props]); let e = old.get(n.id);

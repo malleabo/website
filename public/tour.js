@@ -1,11 +1,20 @@
 /* The model's real answers to the tour's requests. Made by `npm run record`: don't edit by hand. */
 export default [
  {
-  "text": "show reviews and hide the map",
+  "text": "show sales, reviews and low stock",
   "out": {
    "kind": "do",
-   "label": "Show Reviews. Remove World map",
+   "label": "Show Key number, revenue. Show Reviews. Show Low stock",
    "ops": [
+    {
+     "op": "insert",
+     "id": "kpi-revenue",
+     "type": "Kpi",
+     "props": {
+      "metric": "revenue"
+     },
+     "after": "start"
+    },
     {
      "op": "insert",
      "id": "reviews",
@@ -13,50 +22,107 @@ export default [
      "after": "start"
     },
     {
-     "op": "remove",
-     "id": "map"
+     "op": "insert",
+     "id": "low-stock",
+     "type": "LowStock",
+     "after": "start"
     }
    ],
-   "p": 0.5117034457799999,
+   "p": 0.6313128736887297,
    "how": [
     {
      "title": "What should happen?",
      "of": 12,
      "picks": [
       [
-       "remove",
-       68
-      ],
-      [
        "show",
-       17
+       79
       ],
       [
-       "unpin",
-       2
+       "go",
+       4
+      ],
+      [
+       "screen",
+       4
       ]
      ]
     },
     {
-     "title": "Which one on the screen?",
-     "of": 12,
+     "title": "Which widget shows that?",
+     "of": 31,
      "picks": [
       [
-       "map",
-       93
+       "LowStock",
+       42
       ],
       [
-       "(absent)",
-       3
+       "Reviews",
+       24
       ],
       [
-       "(that)",
-       1
+       "Kpi: revenue",
+       5
       ]
      ]
     }
    ],
-   "ms": 536
+   "ms": 659
+  }
+ },
+ {
+  "text": "when are we busiest?",
+  "out": {
+   "kind": "do",
+   "label": "Show Busy hours",
+   "ops": [
+    {
+     "op": "insert",
+     "id": "busy-hours",
+     "type": "BusyHours",
+     "after": "start"
+    }
+   ],
+   "p": 0.5962499569140899,
+   "how": [
+    {
+     "title": "What should happen?",
+     "of": 12,
+     "picks": [
+      [
+       "show",
+       78
+      ],
+      [
+       "other",
+       8
+      ],
+      [
+       "go",
+       5
+      ]
+     ]
+    },
+    {
+     "title": "Which widget shows that?",
+     "of": 31,
+     "picks": [
+      [
+       "BusyHours",
+       72
+      ],
+      [
+       "TrendChart: visits",
+       9
+      ],
+      [
+       "TrendChart",
+       3
+      ]
+     ]
+    }
+   ],
+   "ms": 342
   }
  },
  {
@@ -71,7 +137,7 @@ export default [
      "value": "dark"
     }
    ],
-   "p": 0.7955273856,
+   "p": 0.835576389245,
    "how": [
     {
      "title": "What should happen?",
@@ -79,7 +145,7 @@ export default [
      "picks": [
       [
        "screen",
-       78
+       82
       ],
       [
        "show",
@@ -87,7 +153,7 @@ export default [
       ],
       [
        "go",
-       5
+       3
       ]
      ]
     },
@@ -106,147 +172,115 @@ export default [
      ]
     }
    ],
-   "ms": 162
+   "ms": 271
   }
  },
  {
-  "text": "open the orders page",
+  "text": "put reviews first",
   "out": {
    "kind": "do",
-   "label": "Open Orders",
-   "ops": [],
-   "p": 0.8540694600000001,
-   "go": "orders",
+   "label": "Move to the top: Reviews",
+   "ops": [
+    {
+     "op": "move",
+     "id": "reviews",
+     "after": "start"
+    }
+   ],
+   "p": 0.83729846,
    "how": [
     {
      "title": "What should happen?",
      "of": 12,
      "picks": [
       [
-       "go",
-       89
+       "first",
+       88
       ],
       [
        "show",
        2
       ],
       [
-       "first",
+       "pin",
        2
       ]
      ]
     },
     {
-     "title": "Which page?",
-     "of": 6,
+     "title": "Which one on the screen?",
+     "of": 7,
      "picks": [
       [
-       "orders",
-       96
+       "reviews",
+       95
       ],
       [
-       "overview",
-       2
+       "sidebar",
+       3
+      ],
+      [
+       "(absent)",
+       1
       ]
      ]
     }
    ],
-   "ms": 161
+   "ms": 156
   }
  },
  {
-  "text": "add marketing to my sidebar",
+  "text": "show me marketing",
   "out": {
    "kind": "do",
-   "label": "Add Marketing to the sidebar",
+   "label": "Open Marketing",
    "ops": [
     {
      "op": "pin",
      "page": "marketing"
     }
    ],
-   "p": 0.8314674599999999,
+   "p": 0.40745825,
+   "go": "marketing",
    "how": [
     {
      "title": "What should happen?",
      "of": 12,
      "picks": [
       [
-       "pin",
-       94
+       "go",
+       43
       ],
       [
-       "go",
-       1
+       "show",
+       29
+      ],
+      [
+       "first",
+       5
       ]
      ]
     },
     {
      "title": "Which page?",
-     "of": 6,
+     "of": 7,
      "picks": [
       [
        "marketing",
-       88
+       94
       ],
       [
        "(none)",
-       9
+       3
       ],
       [
        "overview",
-       1
-      ]
-     ]
-    }
-   ],
-   "ms": 163
-  }
- },
- {
-  "text": "put the sidebar on the right",
-  "out": {
-   "kind": "do",
-   "label": "Move Sidebar to the right",
-   "ops": [
-    {
-     "op": "dock",
-     "id": "sidebar",
-     "side": "right"
-    }
-   ],
-   "p": 0.89789635,
-   "how": [
-    {
-     "title": "What should happen?",
-     "of": 12,
-     "picks": [
-      [
-       "dock",
-       93
-      ]
-     ]
-    },
-    {
-     "title": "Which side?",
-     "of": 4,
-     "picks": [
-      [
-       "right",
-       97
-      ],
-      [
-       "(unsaid)",
        2
-      ],
-      [
-       "left",
-       1
       ]
      ]
     }
    ],
-   "ms": 152
+   "ms": 250
   }
  },
  {
@@ -266,7 +300,7 @@ export default [
      "value": "90 days"
     }
    ],
-   "p": 0.711958648257,
+   "p": 0.628951343872,
    "how": [
     {
      "title": "What should happen?",
@@ -274,15 +308,15 @@ export default [
      "picks": [
       [
        "screen",
-       65
+       54
       ],
       [
        "show",
-       21
+       28
       ],
       [
        "go",
-       3
+       4
       ]
      ]
     },
@@ -292,7 +326,7 @@ export default [
      "picks": [
       [
        "sunset",
-       99
+       98
       ]
      ]
     },
@@ -302,12 +336,12 @@ export default [
      "picks": [
       [
        "90 days",
-       99
+       98
       ]
      ]
     }
    ],
-   "ms": 386
+   "ms": 515
   }
  }
 ];

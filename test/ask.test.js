@@ -25,7 +25,7 @@ const post = (app, body = {}, ip = '203.0.113.5') => onRequestPost({ env, waitUn
 
 test('every demo answers, and its edits fit its own catalog', async () => {
   picks = { intent: 'show', widget: 'Kpi: aov' };
-  for (const app of ['1', '2']) {
+  for (const app of ['1', '2', 'before']) {
     const r = await post(app); assert.equal(r.status, 200, app);
     const out = await r.json(), { tree } = resolve(catalogs[app], []);
     assert.ok(propose(catalogs[app], [], out.ops, tree).nodes.some(n => n.props.metric === 'aov'));
@@ -76,7 +76,7 @@ test('the same question on the same screen is only asked once', async () => {
 test('the tour is made of edits that fit, one after the other', async () => {
   const deltas = [], { default: tour } = await import('../public/tour.js');
   assert.ok(tour.length >= 5);
-  let page = 'overview';
+  let page = 'home';
   for (const { text, out } of tour) { if (out.ops.length) propose(openPage(catalogs[1], page), deltas, out.ops); deltas.push({ id: text, base: 1, why: text, page, ops: out.ops }); page = out.go ?? page; }
   assert.ok(tour.some(t => t.out.go) && tour.some(t => t.out.ops.some(op => op.op === 'pin')));
 });
@@ -95,6 +95,7 @@ test('says so when the free AI allowance is used up', async () => {
 
 test('every outcome has something to say, and every widget draws', () => {
   for (const o of [{ kind: 'ask', options: [] }, { kind: 'same', label: 'x' }, { kind: 'cant', reason: 'missing' }, { kind: 'cant', reason: 'absent' }, { kind: 'cant', reason: 'off-topic' }, { kind: 'do', label: 'Show Low stock. Remove Orders list', ops: [{ op: 'insert', type: 'LowStock' }, { op: 'remove', id: 'o' }], unsure: ['x'] }]) assert.ok(reply(o).length > 10);
+  assert.equal(reply({ kind: 'do', label: 'Show Goal. Show Reviews. Set theme to dark', ops: [{}, {}] }), 'Here you go: Goal; Reviews. Switched to dark.');
   assert.equal(reply({ kind: 'do', label: 'Show Low stock. Remove Orders list', ops: [{}, {}], unsure: ['juggle'] }), 'Here you go: Low stock. Removed: Orders list. I wasn\'t sure about "juggle".');
-  for (const c of Object.values(catalogs)) for (const [type, d] of Object.entries(c.widgets)) for (const period of c.settings.period.values) { const [title, html] = draw[type](d.defaults, { period }, { page: 'overview', pills: [], more: [] }); assert.ok(title && !/undefined|NaN/.test(title + html), type); }
+  for (const c of Object.values(catalogs)) for (const [type, d] of Object.entries(c.widgets)) for (const period of c.settings.period.values) { const [title, html] = draw[type](d.defaults, { period }, { page: 'overview', home: 'overview', pills: [], more: [] }); assert.ok((title || type === 'Sidebar') && !/undefined|NaN/.test(title + html), type); }
 });

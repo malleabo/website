@@ -49,21 +49,24 @@ const widgets = {
 };
 const settings = { theme: { about: 'colors and mood', values: ['light', 'dark', 'sunset', 'forest', 'candy'] }, period: { about: 'time period', values: PERIODS } };
 const n = (id, type, size, props) => ({ id, type, size, props: { ...widgets[type]?.defaults, ...props } }), k = metric => n(metric, 'Kpi', 's', { metric });
-/* The pages the shop prepared. Each has a pill for the sidebar, and one of them is locked. */
+/* The pages the shop prepared, one of them locked. On the landing page, visitors start on an empty one of their own. `pill` says whether their pills start in the sidebar. */
 const screen = (...nodes) => ({ density: 'comfortable', nodes: nodes.filter(Boolean) });
-const pages = (type, by, stock) => ({
+const pages = (type, by, stock, pill) => Object.fromEntries(Object.entries({
+  ...(pill === 'optional' && { home: { about: 'The visitor\'s own page, which starts empty', pill: false } }),
   overview: { about: 'The main screen: sales, orders and visitors at a glance', base: screen(k('revenue'), k('orders'), k('conversion'), k('visits'), n('trend', 'TrendChart', 'm', { metric: 'revenue' }), n('map', 'WorldMap', 'm'), n('orders-list', 'OrdersTable', 'm'), n('products', type, 's', { [by]: 'revenue' }), n('channels', 'Channels', 's')) },
   orders: { about: 'Packing and sending orders, and refunds', base: screen(n('to-send', 'OrdersTable', 'l', { status: 'unfulfilled' }), k('orders'), k('refunds'), n('trend', 'TrendChart', 'm', { metric: 'orders', style: 'bar' }), n('returned', 'OrdersTable', 'm', { status: 'refunded' }), n('map', 'WorldMap', 'm')) },
   stock: { about: 'Products: best sellers, and what is running low', base: screen(stock && n('low-stock', 'LowStock', 'm'), n('products', type, 'm', { [by]: 'units' }), n('trend', 'TrendChart', 'l', { metric: 'orders' })) },
   marketing: { about: 'For marketing: visitors, and where they come from', pill: 'optional', base: screen(k('visits'), k('conversion'), n('channels', 'Channels', 'm'), n('steps', 'Funnel', 'l'), n('reviews', 'Reviews', 'm'), n('hours', 'BusyHours', 'm')) },
   'month-end': { name: 'Month end', about: 'The monthly figures for the accountant', malleable: false, base: screen(k('revenue'), k('orders'), k('aov'), k('refunds'), n('trend', 'TrendChart', 'm', { metric: 'revenue', style: 'bar' }), n('goal', 'Goal', 's'), n('best', 'TopCustomers', 's')) },
-});
+}).map(([id, page]) => [id, { pill, ...page }]));
 const frame = [{ id: 'sidebar', type: 'Sidebar', size: 's', side: 'left', props: {} }];
 const { TopProducts, LowStock, ...kept } = { ...widgets, TopProducts: ranking('by') };
 export const catalogs = {
-  1: defineCatalog({ version: 1, settings, frame, widgets: { ...widgets, TopProducts }, pages: pages('TopProducts', 'by', true) }),
+  1: defineCatalog({ version: 1, settings, frame, widgets: { ...widgets, TopProducts }, pages: pages('TopProducts', 'by', true, 'optional') }),
+  /* The before-and-after page shows an app whose menu is already full. */
+  before: defineCatalog({ version: 1, settings, frame, widgets: { ...widgets, TopProducts }, pages: pages('TopProducts', 'by', true, true) }),
   /* An update to the shop's own app, for the docs: one widget renamed, one dropped. */
-  2: defineCatalog({ version: 2, settings, frame, widgets: { ...kept, ProductRanking: ranking('rankBy') }, pages: pages('ProductRanking', 'rankBy', false), migrations: [{ to: 2, renameWidget: { TopProducts: 'ProductRanking' }, renameProp: { TopProducts: { by: 'rankBy' } } }] }),
+  2: defineCatalog({ version: 2, settings, frame, widgets: { ...kept, ProductRanking: ranking('rankBy') }, pages: pages('ProductRanking', 'rankBy', false, 'optional'), migrations: [{ to: 2, renameWidget: { TopProducts: 'ProductRanking' }, renameProp: { TopProducts: { by: 'rankBy' } } }] }),
 };
 
 /* ---------- widgets ---------- */
@@ -83,7 +86,7 @@ const LOOKING = ['Wool throw', 'Enamel camp mug', 'Cast iron pan', 'Linen apron'
 const LOCK = '<svg viewBox="0 0 16 16" role="img" aria-label="Locked"><path d="M5 7V5a3 3 0 0 1 6 0v2M4 7h8v6H4z"/></svg>';
 /** Each returns a title and its HTML, given its props, the page's settings, and the pages for the sidebar. */
 export const draw = {
-  Sidebar: (_, s, nav) => ['Fernhill Goods', `<nav aria-label="Pages">${nav.pills.map(p => `<span class="pill"><button type="button" data-open="${p.id}"${p.id === nav.page ? ' aria-current="page"' : ''}>${p.name}${p.malleable ? '' : LOCK}</button>${p.movable ? `<button type="button" data-unpin="${p.id}" aria-label="Take ${p.name} out of the sidebar">×</button>` : ''}</span>`).join('')}</nav>${nav.more.map(p => `<button type="button" class="more" data-pin="${p.id}">+ ${p.name}</button>`).join('')}`],
+  Sidebar: (_, s, nav) => ['', `<h3><button type="button" data-open="${nav.home}">Fernhill Goods</button></h3>${nav.pills.length || !nav.more.length ? '' : '<p class="empty">Pages you can add:</p>'}<nav aria-label="Pages">${nav.pills.map(p => `<span class="pill"><button type="button" data-open="${p.id}"${p.id === nav.page ? ' aria-current="page"' : ''}>${p.name}${p.malleable ? '' : LOCK}</button>${p.movable ? `<button type="button" data-unpin="${p.id}" aria-label="Take ${p.name} out of the sidebar">×</button>` : ''}</span>`).join('')}</nav>${nav.more.map(p => `<button type="button" class="more" data-pin="${p.id}">+ ${p.name}</button>`).join('')}`],
   Kpi: ({ metric }, s) => { const f = figure(metric, s); return [`${f.name}, ${f.days} days`, `<p class="big" data-count>${f.value}</p><p class="sub">${f.change[0].toUpperCase() + f.change.slice(1)}</p>${spark(metric)}`]; },
   TrendChart: ({ metric }, s) => [`${M[metric][0]} per day, ${length(s)} days`, `<svg class="trend" role="img" aria-label="${M[metric][0]} per day"></svg>`],
   OrdersTable: ({ status }) => [{ all: 'Latest orders', unfulfilled: 'Orders to send', fulfilled: 'Orders sent', refunded: 'Orders refunded' }[status], `<table><tr><th>Order</th><th>Customer</th><th>Total</th></tr>${ORDERS.filter(o => status === 'all' || o.status === status).slice(0, 5).map(o => `<tr><td>${o.order}</td><td>${o.customer}</td><td>${usd(o.total)}</td></tr>`).join('')}</table>`],
@@ -107,8 +110,9 @@ export function chart(svg, p, settings) {
 }
 
 /* ---------- what the demo says back ---------- */
-const DONE = [[/^Show (.+) at the top$/, 'Added at the top: $1'], [/^Show (.+) at the bottom$/, 'Added at the bottom: $1'], [/^Show /, 'Here you go: '], [/^Change /, 'Changed: '], [/^Open (.+)$/, 'Opened $1'], [/^Add (.+) to the sidebar$/, 'Added $1 to the sidebar'], [/^Take (.+) out of the sidebar$/, 'Took $1 out of the sidebar'], [/^Move (.+) to the (left|right|top)$/, 'Moved $1 to the $2'], [/^Set theme to (.+)$/, 'Switched to $1'], [/^Set period to (.+)$/, 'Everything now covers $1'], [/^Remove everything$/, 'Cleared the page'], [/^Remove /, 'Removed: '], [/^Make bigger: /, 'Made bigger: '], [/^Make smaller: /, 'Made smaller: '], [/^Move to the top: /, 'Moved to the top: '], [/^Move to the bottom: /, 'Moved to the bottom: '], [/^Make everything more compact$/, 'Tightened the layout'], [/^Give everything more room$/, 'Gave everything more room'], [/^Undo the last change$/, 'Undone']];
-const past = label => label.split('. ').map(l => { const [from, to] = DONE.find(([r]) => r.test(l)) ?? [/^/, '']; return l.replace(from, to) + '.'; }).join(' ');
+const DONE = [[/^Show (.+) at the top$/, 'Added at the top: $1'], [/^Show (.+) at the bottom$/, 'Added at the bottom: $1'], [/^Show /, 'Here you go: '], [/^Change /, 'Changed: '], [/^Open (.+)$/, 'Opened $1'], [/^Add (.+) to the sidebar$/, 'Added $1 to the sidebar'], [/^Take (.+) out of the sidebar$/, 'Took $1 out of the sidebar'], [/^Move (.+) (above|below) (.+)$/, 'Moved $1 $2 $3'], [/^Move (.+) to the (top|end) of the sidebar$/, 'Moved $1 to the $2 of the sidebar'], [/^Swap (.+)$/, 'Swapped $1'], [/^Sort the sidebar by name$/, 'Sorted the sidebar by name'], [/^Move (.+) to the (left|right|top)$/, 'Moved $1 to the $2'], [/^Set theme to (.+)$/, 'Switched to $1'], [/^Set period to (.+)$/, 'Everything now covers $1'], [/^Remove everything$/, 'Cleared the page'], [/^Remove /, 'Removed: '], [/^Make bigger: /, 'Made bigger: '], [/^Make smaller: /, 'Made smaller: '], [/^Move to the top: /, 'Moved to the top: '], [/^Move to the bottom: /, 'Moved to the bottom: '], [/^Make everything more compact$/, 'Tightened the layout'], [/^Give everything more room$/, 'Gave everything more room'], [/^Undo the last change$/, 'Undone']];
+const past = label => label.split('. ').map(l => { const [from, to] = DONE.find(([r]) => r.test(l)) ?? [/^/, '']; return l.replace(from, to) + '.'; })
+  .reduce((all, l) => { const was = all.at(-1), same = was && ['Here you go: ', 'Removed: '].find(s => was.startsWith(s) && l.startsWith(s)); if (same) all[all.length - 1] = was.slice(0, -1) + '; ' + l.slice(same.length); else all.push(l); return all; }, []).join(' ');
 /** Turns an outcome into a sentence, with the figure if one was asked for. `settings` are those of the page afterwards. */
 export function reply(outcome, settings) {
   if (outcome.kind === 'ask') return 'Did you mean one of these?';
