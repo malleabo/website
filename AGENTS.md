@@ -10,6 +10,7 @@ Read this and `README.md` before changing anything. Owner: Andrew (GitHub `ether
 | `public/shop.js` | Sample data, catalogs, widget drawing and the demo's replies. The server imports it too, so it must load without a DOM. |
 | `functions/api/ask.js` | Works out requests with Clef-flash, within daily limits |
 | `public/small.bin` | The small model that answers in the visitor's browser first. Made by `small/` in the `model` repo, trained on this shop: retrain it when the widgets in `shop.js` change. |
+| `public/small.js` | The worker that runs `small.bin`. It starts once the page has loaded, except on the docs, on slow connections and for visitors who save data. |
 | `migrations/` | D1 schema for those limits |
 | `public/ui.js` | Shared tree drawing, speech, and the call to `/api/ask` |
 | `public/home.js` | The home page demo and its tour |

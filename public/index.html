@@ -298,7 +298,7 @@ Sidebar: malleable(Menu, {
 <h3>Answer in the browser first</h3>
 <p>A small model can answer many requests right where the user is: no server, no cost, and nothing leaves the device. It only acts when it is sure, and passes on the rest:</p>
 <pre tabindex="0">const ask = smallFirst(loadSmall("/malleabo.bin"), httpAsk("/api/ask"));</pre>
-<p>In a test with 240 requests for this shop, 93 still had to go to Clef. Together they got 188 of the 224 possible ones right, and Clef alone got 167. AI wrote those requests, so real visitors may see other numbers. The file is 13 MB, so load it when someone is about to type.</p>
+<p>In a test with 240 requests for this shop, 93 still had to go to Clef. Together they got 188 of the 224 possible ones right, and Clef alone got 167. AI wrote those requests, so real visitors may see other numbers. The file is 13 MB, so load it after the page, in a worker, and not for people who asked to save data.</p>
 <h3>What is sent</h3>
 <p>What users type goes to the model's company, along with the names and descriptions of the widgets they may have. Your data never does. This demo first tries a small model in your browser. What that one isn't sure of is sent to Cloudflare, to Clef-flash. There, a request takes about 1,700 tokens, or $0.07 per 1,000 requests.</p>
 <p>The confidence limits were set with Clef-flash, so test them before you use another model.</p>
@@ -319,7 +319,7 @@ Sidebar: malleable(Menu, {
 </div></div></div>
 
 <script type="module">
-import { esc, surface } from './ui.js';
+import { esc, surface, wakeSoon } from './ui.js';
 import { wind } from './wind.js';
 import { start, show, screenOf } from './before-after.js';
 import { start as home } from './home.js';
@@ -335,6 +335,8 @@ function view() {
   if (at === 'home') first(at, () => { tiles(); wind($('c-wind'), $('close'), $('c-say'), $('c-say'), $('c-fine')); });
   if (at === 'demo') first(at, () => { start(); wind($('b-wind'), $('demo-hero'), $('b-head'), $('b-app'), $('b-fine')); });
   if (at === 'docs') first(at, () => { steps(); spy(); });
+  else if (at === 'demo') wakeSoon('before', 'overview');
+  else wakeSoon(1, 'home');
   if (to && id !== at) to.scrollIntoView({ behavior: 'instant' }); else scrollTo({ top: 0, behavior: 'instant' });
 }
 /* Three real screens, drawn small from the same saved edits the before-and-after page uses. */

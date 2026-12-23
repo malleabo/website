@@ -1,5 +1,5 @@
 /* Shared by the home page and the before-and-after page: drawing a tree, and asking the model. */
-import { loadSmall, readAhead, trySmall } from './ai.js';
+import { trySmall } from './ai.js';
 import { openPage, resolve } from './core.js';
 import { dragList } from './drag.js';
 import { catalogs, chart, draw } from './shop.js';
@@ -68,17 +68,30 @@ export function surface(grid, frame = grid, act = () => {}) {
 /* The number of people in the shop drifts, as it would. */
 setInterval(() => { if (!document.hidden) document.querySelectorAll('[data-live]').forEach(e => { e.textContent = Math.max(12, Math.min(38, +e.textContent + Math.round(Math.random() * 4 - 2))); }); }, 2200);
 
-let small, loading;
-/** Fetches the small model, once, when a visitor is about to type, and lets it read the options of the page they are on. It is 13 MB, so not for those who asked to save data. */
+let worker, ready = false, asked = 0;
+const waiting = new Map();
+/** Starts the small model in small.js, once, and lets it read the options of the page they are on. It is 13 MB, so not for those who asked to save data. */
 export function wake(app, page) {
-  if (navigator.connection?.saveData) return;
-  loading ??= loadSmall('/small.bin').then(async m => { const catalog = openPage(catalogs[app], page); await readAhead({ catalog, tree: resolve(catalog, []).tree }, m); small = m; }).catch(e => { console.error(e); loading = undefined; });
+  if (worker || navigator.connection?.saveData) return;
+  const mine = worker = new Worker('/small.js', { type: 'module' });
+  /* Without it, requests go to the server. The next wake tries again. */
+  const drop = () => { mine.terminate(); worker = undefined; ready = false; for (const done of waiting.values()) done(null); waiting.clear(); };
+  mine.onerror = drop;
+  mine.onmessage = ({ data }) => { if (data.ready === false) drop(); else if (data.ready) ready = true; else { waiting.get(data.id)?.(data.out); waiting.delete(data.id); } };
+  mine.postMessage({ app, page });
 }
+/** The same, once the page has loaded. On a slow connection it waits until they are about to type. Don't wait for an idle moment: the hero's animation leaves a slow phone none. */
+export function wakeSoon(app, page) {
+  if (/2g|3g/.test(navigator.connection?.effectiveType)) return;
+  if (document.readyState === 'complete') wake(app, page); else addEventListener('load', () => wake(app, page), { once: true });
+}
+const askSmall = request => ready ? new Promise(done => { const id = asked++; waiting.set(id, done); worker.postMessage({ id, ...request }); }) : null;
 
 /** Works out what a request means: here if possible, and otherwise by asking functions/api/ask.js. `app` names the catalog. Errors carry a sentence for the visitor. */
 export async function ask(app, { text, deltas, last, version, page }) {
   const t0 = performance.now(), catalog = openPage(catalogs[app], page), took = () => Math.max(1, Math.round(performance.now() - t0));
-  const own = await trySmall({ text, catalog, tree: resolve(catalog, deltas).tree, last, place: 'start' }, small);
+  // Exact names need no model.
+  const own = await trySmall({ text, catalog, tree: resolve(catalog, deltas).tree, last, place: 'start' }) ?? await askSmall({ app, page, text, deltas, last });
   if (own) return { ...own, here: true, ms: took() };
   const r = await fetch(`/api/ask?app=${app}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, deltas, last, version, page }) }).catch(() => null);
   const out = await r?.json().catch(() => null);
