@@ -18,6 +18,12 @@ test('the small model understands everyday requests without a server', async () 
   assert.deepEqual((await hear('make it dark'))?.ops, [{ op: 'setting', name: 'theme', value: 'dark' }]);
 });
 
+test('opens a page by its name, even before the small model has loaded', async () => {
+  const ask = text => trySmall({ text, catalog, tree: resolve(catalog, []).tree, place: 'start' });
+  const out = await ask('Show me marketing'); assert.equal(out?.go, 'marketing'); assert.deepEqual(out.ops, [{ op: 'pin', page: 'marketing' }]);
+  for (const text of ['show me stock', 'show orders']) assert.equal(await ask(text), null, text); // widgets show those too
+});
+
 test('once it has read the options, it answers faster than a server could', async () => {
   const fresh = smallModel(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)), here = { catalog, tree: resolve(catalog, deltas).tree }; await readAhead(here, fresh);
   let read = 0; const t = performance.now(); for (const text of ['which products sell best', 'what do buyers say about us', 'where in the world do we sell']) if (await trySmall({ text, ...here }, fresh)) read++;
