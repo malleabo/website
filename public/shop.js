@@ -115,7 +115,7 @@ const past = label => label.split('. ').map(l => { const [from, to] = DONE.find(
   .reduce((all, l) => { const was = all.at(-1), same = was && ['Here you go: ', 'Removed: '].find(s => was.startsWith(s) && l.startsWith(s)); if (same) all[all.length - 1] = was.slice(0, -1) + '; ' + l.slice(same.length); else all.push(l); return all; }, []).join(' ');
 /** Turns an outcome into a sentence, with the figure if one was asked for. `settings` are those of the page afterwards. */
 export function reply(outcome, settings) {
-  if (outcome.kind === 'ask') return 'Did you mean one of these?';
+  if (outcome.kind === 'ask') return outcome.options.length > 1 ? 'Did you mean one of these?' : 'Would this help?';
   if (outcome.kind === 'cant') return { missing: 'This shop\'s dashboard doesn\'t have that. It knows about sales, orders, visitors, products, customers and reviews.', absent: 'That isn\'t on the screen.', 'no-room': 'With these widths, they can\'t be placed like that. Make one wider or narrower first.', locked: 'The shop has locked this, so it stays as it is. You can still change the colors and the sidebar.', 'off-topic': 'That isn\'t something a dashboard can do. Try asking for something you\'d like to see.' }[outcome.reason];
   if (outcome.kind === 'same') return 'It\'s already like that.';
   const add = outcome.ops.length === 1 && outcome.ops[0].op === 'insert' && outcome.ops[0].type === 'Kpi' && figure(outcome.ops[0].props?.metric ?? 'revenue', settings);
