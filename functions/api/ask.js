@@ -31,19 +31,27 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const { searchParams } = new URL(request.url), app = searchParams.get('app');
   if (!Object.hasOwn(catalogs, app)) return Response.json({ error: 'No such demo.' }, { status: 404 });
   const day = new Date().toISOString().slice(0, 10), who = visitor(request), model = clef(env.AI), store = globalThis.caches?.default;
-  let stopped = null, first = null, calls = 0;
+  let stopped = null, first = null, calls = 0, turn;
+  const count = async () => {
+    if (!await take(env.DB, day, 'visitor:' + who, Number(env.DAILY_PER_VISITOR))) { stopped = 'limit'; throw Error('visitor limit'); }
+    if (!await take(env.DB, day, 'calls', Number(env.DAILY_CALLS))) { stopped = 'demo'; throw Error('daily limit'); }
+  };
   /** Asks the model, unless exactly this was asked before. */
   const decide = async (state, questions) => {
+    // A short question goes along with the main ones. It counts as one with them, and waits to hear whether they may go.
+    const main = !!questions.intent, mine = main ? (turn = Promise.withResolvers()) : turn;
+    if (main) mine.promise.catch(() => {});
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([state, questions])));
     const key = new Request('https://answers.malleabo/' + [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join(''));
     let answers = await store?.match(key).then(r => r?.json());
     if (!answers) {
-      if (!await take(env.DB, day, 'visitor:' + who, Number(env.DAILY_PER_VISITOR))) { stopped = 'limit'; throw Error('visitor limit'); }
-      if (!await take(env.DB, day, 'calls', Number(env.DAILY_CALLS))) { stopped = 'demo'; throw Error('daily limit'); }
+      if (main) await count().then(() => mine.resolve(true), e => { mine.reject(e); throw e; });
+      else if (!await mine?.promise) await count();
       try { answers = await model(state, questions); } catch (e) { if (/daily free allocation/i.test(e.message)) stopped = 'demo'; throw e; }
       calls++;
       if (store) waitUntil(store.put(key, Response.json(answers, { headers: { 'cache-control': 'max-age=86400' } })));
     }
+    else if (main) mine.resolve(false);
     if (answers.intent) first ??= how(questions, answers);
     return answers;
   };

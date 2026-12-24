@@ -11,12 +11,12 @@ function d1() {
   const db = new DatabaseSync(':memory:'); db.exec(readFileSync(new URL('../migrations/0001_usage.sql', import.meta.url), 'utf8'));
   return { prepare: sql => ({ bind: (...args) => ({ first: async () => db.prepare(sql).get(...args) ?? null, run: async () => db.prepare(sql).run(...args) }) }) };
 }
-let env, picks, calls;
+let env, picks, calls, small;
 beforeEach(() => {
-  calls = 0; picks = {};
+  calls = small = 0; picks = {};
   /* A stand-in for Clef: picks what the test says, and "not mentioned" for the rest. */
-  const run = async (_, { questions }) => { calls++; return { answers: Object.fromEntries(Object.entries(questions).map(([k, q]) => {
-    if (q.type === 'noul') return [k, { type: 'noul', noul: .05 }];
+  const run = async (_, { questions }) => { if (questions.intent) calls++; else small++; return { answers: Object.fromEntries(Object.entries(questions).map(([k, q]) => {
+    if (q.type === 'noul') return [k, { type: 'noul', noul: k === 'helps' ? .95 : .05 }];
     const choice = picks[k] ?? ['(unsaid)', '(absent)', 'missing', 'other'].find(o => o in q.criteria) ?? Object.keys(q.criteria)[0]; return [k, { type: 'choice', choice, probabilities: { [choice]: .95 } }];
   })) }; };
   env = { AI: { run }, DB: d1(), DAILY_CALLS: '100', DAILY_PER_VISITOR: '60' };
@@ -60,7 +60,7 @@ test('stops at the daily limits', async () => {
   const from = async ip => (await post('1', {}, ip)).status;
   assert.deepEqual([await from('2001:db8:1:2:a::1'), await from('2001:db8:1:2:b::9'), await from('2001:db8:1:2::3')], [200, 200, 429]);
   assert.deepEqual([await from('198.51.100.1'), await from('198.51.100.2')], [200, 503]);
-  assert.equal(calls, 3);
+  assert.equal(calls, 3); assert.equal(small, 3); // nothing goes out once the limit is reached
 });
 
 test('the same question on the same screen is only asked once', async () => {
