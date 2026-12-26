@@ -1251,6 +1251,8 @@ async function inTurn(request, decide, limits) {
     return null;
   if (clauses.some((c, i) => i > 0 && aboutPages(c.text) && POINTS.test(c.text) && !calledPages({ ...request, text: c.text }).length && (!complete(clauses[i - 1].text) && !said(clauses[i - 1].text) || /\bpage (?:for|about|on|with) (?:that|this|it|them)\b/i.test(c.text))))
     return null;
+  if (pagesOf(request).length && clauses.slice(1).every((c, i) => /\b(?:where (?:do|can|would|should) i|page (?:where|to|for|about))\b/i.test(clauses[0].text) && !VERB2.test(c.text) && /^\s*(?:and|or|n|&)\s*$/i.test(request.text.slice(request.text.indexOf(clauses[i].text) + clauses[i].text.length, request.text.indexOf(c.text)))))
+    return null;
   const listen = (text) => {
     const part = { ...request, text }, first = exact(part) ? void 0 : hear(part, decide, alone(text) ? void 0 : request.text);
     first?.catch(() => {
