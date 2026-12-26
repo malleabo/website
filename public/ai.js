@@ -470,7 +470,9 @@ function smallModel(buffer) {
   }
   const decide = async (state, questions2) => {
     const about = state, { intent, widget, target } = questions2;
-    if (questions2.helps || questions2.menu)
+    if (questions2.menu)
+      throw new Beyond();
+    if (questions2.helps)
       return {};
     if (intent?.type !== "choice" || widget?.type !== "choice" || questions2.mover)
       throw new Beyond();
