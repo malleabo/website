@@ -1,6 +1,6 @@
 # Malleabo website
 
-The malleabo.com landing page, docs and live demo. Plain HTML and JavaScript with no build step, hosted on Cloudflare Pages. The framework is in the `malleabo` repo, and the training code for the demo's model is in the `model` repo.
+The [malleabo.com](https://www.malleabo.com/) landing page, docs and live demo. Plain HTML and JavaScript with no build step, hosted on Cloudflare Pages. See the [framework](https://github.com/malleabo/malleabo) and [model training code](https://github.com/malleabo/model).
 
 ## Run it
 
@@ -12,11 +12,10 @@ npm test
 
 ## Deploy
 
-The Pages project `malleabo` is in the metalcraft Cloudflare account. If your login covers several accounts, tell wrangler which one:
+To deploy your own copy, create a Cloudflare Pages project and a D1 database and update the project and binding configuration in `wrangler.jsonc`. If your login covers several accounts, set `CLOUDFLARE_ACCOUNT_ID` to the account that owns your project.
 
 ```sh
 npx wrangler login
-export CLOUDFLARE_ACCOUNT_ID=1cc021af82ab04e7369575dabe320139
 npm run deploy
 ```
 
@@ -25,6 +24,10 @@ npm run deploy
 `functions/api/ask.js` answers with Clef-flash on Workers AI, through the account's own binding, so there is no key. Calls are counted in D1 to cap what the demo can cost in a day: `DAILY_CALLS` and `DAILY_PER_VISITOR` in `wrangler.jsonc`. IP addresses are stored for a day for this. Answers are cached for a day, so repeating a request costs nothing.
 
 `npm run dev` uses the real model, and so the same allowance.
+
+`public/small.bin` is derived from [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) (Apache 2.0). Malleabo fine-tuned it for the demo shop, then quantized and repacked its weights. See [LICENSE-APACHE](LICENSE-APACHE).
+
+The older `public/reader.bin` in the `embedded-model` tag derives from [BGE-small](https://huggingface.co/BAAI/bge-small-en-v1.5) ([FlagEmbedding MIT notice](LICENSE-BGE)).
 
 ## The tour
 
