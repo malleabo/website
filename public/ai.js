@@ -18,6 +18,8 @@ var aboutPages = (text) => {
   const said2 = text.replace(HERE, " ");
   return NAV.test(said2) || GOING.test(said2);
 };
+var going = (text) => GOING.test(text);
+var offPage = (text) => text.replace(HERE, (some) => ONTO.test(some) ? " " : some);
 var SPOT = /\b(?:top|bottom|first|last|end|start|above|below|under|before|after|up|down|higher|lower)\b/i;
 var AWAY = /\b(?:hide|remove|delete|drop|rid|lose|ditch|off|out|away|gone|without|(?:don'?t|do not) (?:want|need))\b/i;
 var THIS = /\bthis (?:one|page|tab|screen)\b|\bthis (?=in|on|off|out|from|to|as|at|the first|the last)\b/i;
@@ -818,7 +820,7 @@ var PILL = "(?:(?:menu|nav|navigation|sidebar|side bar) )?(?:pill|tab|button|lin
 var HIDE = /\b(hide|remove|delete|drop|get rid of|take (away|out|off)|lose|ditch|kill|disable|turn off|unpin|(dont|don t|do not) (want|need)|no more|close)\b/;
 var OPEN2 = /\b(open|click|press|tap|go to|hit|select|take me to)\b/;
 var ADD = /\b(add|show|give me|enable|turn on|bring( back)?|create|want|need|pin|put|include|get)\b/;
-var FILLER = /\b(the|a|an|my|our|me|i|we|please|pls|plz|can|could|would|you|just|now|also|again|anymore|any more|and|for|to|from|of|in|on|out|away|off|back|sidebar|side bar|menu|navigation|all|every|both|page|pages|like|im|i m|with|it|at)\b/g;
+var FILLER = /\b(as well|too|the|a|an|my|our|me|i|we|please|pls|plz|can|could|would|you|just|now|also|again|anymore|any more|and|for|to|from|of|in|on|out|away|off|back|sidebar|side bar|menu|navigation|all|every|both|page|pages|like|im|i m|with|it|at)\b/g;
 var exact = (request) => exactPage(request) ?? exactSetting(request) ?? exactWidget(request);
 function exactParts(request, parts) {
   const all = parts.map((text) => exact({ ...request, text })), bare = (i) => !VERB2.test(parts[i]);
@@ -840,7 +842,7 @@ function exactSetting({ text, catalog, tree }) {
   return tree.settings?.[one.name] === one.value ? { kind: "same", label } : { kind: "do", label, ops: [{ op: "setting", ...one }], p: 1 };
 }
 function exactWidget(request) {
-  const { text, catalog, tree, place } = request, said2 = ` ${plainly2(text)} `;
+  const { text, catalog, tree, place } = request, said2 = ` ${plainly2(offPage(text))} `;
   if (barred(request) || NAV.test(said2) || calledPages(request).length)
     return null;
   const named = Object.entries(catalog.widgets).filter(([type2, def2]) => !def2.sides && said2.includes(` ${plainly2(titled(type2, def2))} `)), [one] = named;
@@ -1244,7 +1246,7 @@ function joining({ catalog }) {
 }
 async function inTurn(request, decide, limits) {
   const whole = (text) => pagesOf(request).length > 0 && NAV.test(text.replace(/\b(?:the|my|this|a) page\b/gi, "")) || relationIn({ ...request, text }) !== void 0;
-  const clauses = clausesOf(request.text, joining(request)).map((c) => whole(c.text) ? { ...c, units: [c.text] } : c);
+  const clauses = clausesOf(request.text, joining(request)).map((c) => whole(c.text) || pagesOf(request).length > 0 && going(c.text) && c.units.slice(1).every((u) => !VERB2.test(u)) ? { ...c, units: [c.text] } : c);
   if (clauses.flatMap((c) => c.units).length < 2)
     return null;
   if (clauses.some((c, i) => i > 0 && aboutPages(c.text) && POINTS.test(c.text) && !calledPages({ ...request, text: c.text }).length && (!complete(clauses[i - 1].text) && !said(clauses[i - 1].text) || /\bpage (?:for|about|on|with) (?:that|this|it|them)\b/i.test(c.text))))
@@ -1333,6 +1335,8 @@ async function single(request, decide, limits, heard) {
   const answers = await (heard ?? hear(request, decide)), several2 = answers.several?.type === "noul" ? answers.several.noul : 0;
   const whole = judge(request, answers, limits);
   if (whole.kind === "do" && whole.ops.length > 1 && whole.ops.every((op) => op.op === "pin" || op.op === "unpin") && !verbs)
+    return whole;
+  if (whole.kind === "do" && whole.go !== void 0 && going(request.text) && !verbs)
     return whole;
   const list = several2 >= 0.5 || verbs || request.catalog.settings && chance2(answers.intent, "screen") >= 0.3;
   if (list && clear.length) {
