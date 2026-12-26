@@ -7,6 +7,102 @@ var REASON = new RegExp(`${OPENING}(?:why|how come|what(?:'s| is| was)? (?:caus(
 var ASKS = /[,.;!?]\s*(?:so |and |but )?(?:who|whos|what|whats|which|where|when|how (?:much|many|is|are|have|has|did)|show|list|have we|do we|is|are)\b/i;
 var beyond = (text) => REASON.test(text.trim()) ? "why" : JOB.test(text.trim()) && !ASKS.test(text) ? "job" : void 0;
 
+// ../malleabo/packages/ai/dist/pages.js
+var LIST = "side ?bar|side[- ]?(?:panel|nav|menu|list)|menu|navigation|nav|navbar|tabs?|pills?|chips?|shortcuts?|(?:list|bar|panel|column|menu) (?:on|at|to|down) the (?:left|side)|left(?:[- ]hand)?(?: side)? (?:list|bar|panel|column)";
+var MENU = new RegExp(`\\b(?:${LIST})\\b`, "i");
+var NAV = new RegExp(`\\b(?:${LIST}|pages?)\\b`, "i");
+var ONTO = /\b(?:on|to|in|onto) (?:here|this (?:page|screen))\b|\bhere (?:too|as well|also)\b|\bright here\b/i;
+var HERE = new RegExp(`${ONTO.source}|\\b(?:top|bottom|end|start|foot) of (?:the|this|my) (?:page|screen)\\b`, "gi");
+var GOING = /\b(?:go(?:ing)? (?:back |over )?(?:to|there)|goto|open|opne|(?:take|get|bring|send) me|bring up|pull up|switch(?: back| over)? to|jump(?: back| over)?(?: to)?|back to|over to|head(?: back| over)? to|visit|navigate|where (?:do|can|would) i (?:go|do)|(?:need|want|like) to be (?:on|in))\b/i;
+var aboutPages = (text) => {
+  const said2 = text.replace(HERE, " ");
+  return NAV.test(said2) || GOING.test(said2);
+};
+var SPOT = /\b(?:top|bottom|first|last|end|start|above|below|under|before|after|up|down|higher|lower)\b/i;
+var AWAY = /\b(?:hide|remove|delete|drop|rid|lose|ditch|off|out|away|gone|without|(?:don'?t|do not) (?:want|need))\b/i;
+var THIS = /\bthis (?:one|page|tab|screen)\b|\bthis (?=in|on|off|out|from|to|as|at|the first|the last)\b/i;
+var thisPage = (text) => THIS.test(text.replace(HERE, " ")) && NAV.test(text);
+var KINDS = { go: "Go to another page of the app, or back to one", pin: "Add a page to the menu, or keep it there", unpin: "Take a page out of the menu", order: "Change the order of the pages in the menu: put one at the top, at the bottom, or by another one" };
+var menuQuestions = (pages) => ({
+  menu: { type: "choice", instructions: "The app has several pages, and a menu (also called sidebar, nav, tabs or list on the left) that lists them. What does the user want?", criteria: { ...KINDS, other: "None of these. They want to see or change something on the page itself, or something else" } },
+  where: { type: "choice", instructions: "Which page of the app do they mean?", criteria: { ...Object.fromEntries(pages.map((p) => [p.id, p.about ? `${p.name} (${p.about})` : p.name])), "(none)": "None of these pages" } }
+});
+var chance = (a, option) => a?.type === "choice" ? a.probabilities[option] ?? 0 : 0;
+var chosen = (probabilities) => ({ type: "choice", choice: Object.keys(probabilities).reduce((a, b) => probabilities[b] > probabilities[a] ? b : a), probabilities });
+function heedMenu(text, pages, called, { menu, where, ...answers }) {
+  const { intent } = answers, kinds = Object.keys(KINDS);
+  if (intent?.type !== "choice")
+    return answers;
+  const said2 = text.replace(HERE, " "), listed = MENU.test(said2);
+  if (said2 !== text && !listed) {
+    const p2 = { ...intent.probabilities }, stray = kinds.reduce((sum2, k) => sum2 + (p2[k] ?? 0), 0), left = 1 - stray;
+    for (const k of kinds)
+      if (k in p2)
+        p2[k] = 0;
+    if (ONTO.test(text) || left < 0.05)
+      p2.show = (p2.show ?? 0) + stray;
+    else
+      for (const k in p2)
+        p2[k] /= left;
+    return { ...answers, intent: chosen(p2) };
+  }
+  if (menu?.type !== "choice" || where?.type !== "choice")
+    return answers;
+  const p = Object.fromEntries(kinds.map((k) => [k, chance(menu, k)]));
+  const move = (from, to) => {
+    for (const k of from) {
+      if (to)
+        p[to] += p[k];
+      p[k] = 0;
+    }
+  };
+  if (!NAV.test(said2) && !called.length)
+    move(["pin", "unpin", "order"]);
+  if (listed && called.length)
+    p[SPOT.test(said2) ? "order" : AWAY.test(said2) ? "unpin" : "pin"] += chance(menu, "other");
+  const likely = called[0] ?? pages.reduce((a, b) => chance(where, b.id) > chance(where, a.id) ? b : a);
+  if (!listed && likely.pinned && !thisPage(text))
+    move(["pin"], "go");
+  const other = 1 - kinds.reduce((s, k) => s + p[k], 0), rest = Object.entries(intent.probabilities).filter(([k]) => !(k in KINDS)), sum = rest.reduce((s, [, v]) => s + v, 0);
+  return {
+    ...answers,
+    intent: chosen({ ...p, ...Object.fromEntries(rest.map(([k, v]) => [k, sum ? v / sum * other : 0])) }),
+    page: where
+  };
+}
+function slip(typed, name2) {
+  if (typed[0] !== name2[0] || Math.abs(typed.length - name2.length) > 1)
+    return false;
+  let i = 0, j = 0;
+  while (i < Math.min(typed.length, name2.length) && typed[i] === name2[i])
+    i++;
+  while (j < Math.min(typed.length, name2.length) - i && typed.at(-1 - j) === name2.at(-1 - j))
+    j++;
+  const a = typed.slice(i, typed.length - j), b = name2.slice(i, name2.length - j);
+  if (a.length === 2 && b.length === 2 && a[0] === b[1] && a[1] === b[0])
+    return true;
+  if (name2.length >= 9 && typed.length === name2.length && a.length <= 3)
+    return i >= 4;
+  return name2.length >= 6 && a.length <= 1 && b.length <= 1 && j > 0;
+}
+function respell(text, names, known) {
+  const words2 = [...text.matchAll(/[\p{L}\p{N}]+/gu)], low = words2.map((w) => w[0].toLowerCase()), edits = [];
+  for (const name2 of names) {
+    const parts = name2.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [], whole = parts.join("");
+    for (let i = 0; i < words2.length; i++)
+      for (let n = 1; n <= parts.length + 1 && i + n <= words2.length; n++) {
+        const some = low.slice(i, i + n), typed = some.join("");
+        if (some.join(" ") === parts.join(" ") || typed !== whole && (n > parts.length || some.every(known) || !slip(typed, whole)))
+          continue;
+        const last = words2[i + n - 1];
+        if (typed === whole && n > parts.length && whole.length < 6)
+          continue;
+        edits.push([words2[i].index, last.index + last[0].length, name2]);
+      }
+  }
+  return edits.sort((a, b) => b[0] - a[0]).filter(([, to], i, all) => !i || to <= all[i - 1][0]).reduce((t, [from, to, name2]) => t.slice(0, from) + name2 + t.slice(to), text);
+}
+
 // ../malleabo/packages/ai/dist/clauses.js
 var POLITE = "(?:(?:also|then|and|so|but|oh|do(?! not)|ok|okay|hey|hi|please|pls|plz|just|now|actually|maybe|finally|can|could|would|will|you|we|i|id|i'd|i\u2019d|ill|i'll|let's|lets|like(?: you)? to|like|to|want(?: you)? to|need(?: you)? to|gotta|go ahead and)\\s+)*";
 var DOES = "show(?: me)?|see|give me|add|bring back|hide|remove|delete|ditch|lose|bin|chuck|scrap|dump|kill|axe|clear|get rid of|(?:do not|don't|don\u2019t|dont|no longer) (?:need|want)|take (?:away|out|off|down)|shrink|enlarge|expand|widen|open|go to|undo|swap|replace|switch|change|set|turn|use|pin|unpin|no more";
@@ -137,12 +233,12 @@ var SAID = {
   bigger: /\b(?:big+er|larger|wider|enlarge|expand|widen)\b(?! than)|\b(?:make|want|need|get|have)\b.*\b(?:huge|massive|enormous)\b|\btoo (?:small|tiny|little|narrow)\b/i,
   smaller: /\b(?:smaller|narrower|shrink|shrunk|half the size|hogging)\b(?! than)|\b(?:too|way too|so|kinda|pretty|really|that) (?:big|large|wide|huge|massive)\b|\bsize down\b/i
 };
-var AWAY = new RegExp(`^${TELLS}${POLITE}(?:hide|remove|delete|ditch|lose|bin|chuck|scrap|dump|kill|axe|get rid of|drop|(?:do not|don't|don\u2019t|dont|no longer) (?:need|want)|take\\b.*\\b(?:off|away|out|down))\\b|\\b(?:can|could|should|may) (?:just |now )?(?:go|leave|disappear)(?: (?:now|too|please|pls|thanks|away|completely))*$|\\sgone$`, "i");
+var AWAY2 = new RegExp(`^${TELLS}${POLITE}(?:hide|remove|delete|ditch|lose|bin|chuck|scrap|dump|kill|axe|get rid of|drop|(?:do not|don't|don\u2019t|dont|no longer) (?:need|want)|take\\b.*\\b(?:off|away|out|down))\\b|\\b(?:can|could|should|may) (?:just |now )?(?:go|leave|disappear)(?: (?:now|too|please|pls|thanks|away|completely))*$|\\sgone$`, "i");
 function said(text) {
   const plain = text.trim().replace(/[.!?]+$/, ""), all = Object.keys(SAID).filter((k) => SAID[k].test(plain));
   if (/^(?:who|what|which|where|when|why|how|is|are|did|do we|does)\b|\w(?:est|iest) (?:first|last|at|on)\b|\b(?:not|isnt|isn't|doesnt|doesn't|dont have|don't have|shouldnt|shouldn't|neednt|needn't) (?:have to |need to )?(?:be )?/i.test(plain))
     return void 0;
-  return all.length > 1 ? void 0 : all[0] ?? (AWAY.test(plain) ? "remove" : void 0);
+  return all.length > 1 ? void 0 : all[0] ?? (AWAY2.test(plain) ? "remove" : void 0);
 }
 var pointing = (text) => new RegExp(POINTING.source, "i").test(text);
 var upward = (text) => /\b(?:top|first|start|above everything)\b/i.test(text);
@@ -169,6 +265,8 @@ var SCREENS = [["compact", /compact|tighter/], ["roomy", /roomier/], ["undo", /u
 var COMMON = new Set("the an and or of to in on at is are was for me my our we us it its this that show see want need how what which who with no not all one".split(" "));
 var stems = (text) => new Set((text.toLowerCase().match(/[a-z]{2,}|\d+/g) ?? []).filter((w) => !COMMON.has(w)).map((w) => w.replace(/(ies|s)$/, "")));
 var matchWords = async (state, questions2) => {
+  if (questions2.menu)
+    return {};
   const text = typeof state === "object" && state && "request" in state ? String(state.request).toLowerCase() : "", words2 = stems(text);
   let said2 = words2;
   const overlap = (about) => [...stems(about)].filter((w) => said2.has(w)).length;
@@ -210,7 +308,6 @@ var Beyond = class extends Error {
 };
 var SCREENS2 = ["compact", "roomy", "undo", "clear"];
 var SETS = /\b(days?|weeks?|weekly|months?|monthly|quarters?|years?|yearly|today|yesterday|since|theme|colou?rs?|mode|darke?r?|lighte?r?|bright(er)?)\b/;
-var NAV = /\b(sidebar|side bar|menu|navigation|nav|tabs?|pages?|pills?)\b/;
 var LISTS = /\b(and|then|plus)\b/;
 var several = (text) => {
   const parts = text.split(/[,;]/).map((t) => t.trim()).filter(Boolean);
@@ -371,7 +468,7 @@ function smallModel(buffer) {
   }
   const decide = async (state, questions2) => {
     const about = state, { intent, widget, target } = questions2;
-    if (questions2.helps)
+    if (questions2.helps || questions2.menu)
       return {};
     if (intent?.type !== "choice" || widget?.type !== "choice" || questions2.mover)
       throw new Beyond();
@@ -393,9 +490,9 @@ function smallModel(buffer) {
     });
     const answer = (options, chances) => ({ type: "choice", choice: options[chances.indexOf(Math.max(...chances))], probabilities: Object.fromEntries(options.map((o, i) => [o, chances[i]])) });
     const only = (option) => ({ type: "choice", choice: option, probabilities: { [option]: 1 } });
-    const p = softmax([...linear(mean, "intent")]), chance2 = (name2) => p[H.intents.indexOf(name2)] ?? 0, out = {};
-    const whole = SCREENS2.reduce((s, k) => s + chance2(k), 0), kinds = Object.keys(intent.criteria);
-    out.intent = answer(kinds, kinds.map((k) => k === "screen" ? whole : chance2(k)));
+    const p = softmax([...linear(mean, "intent")]), chance3 = (name2) => p[H.intents.indexOf(name2)] ?? 0, out = {};
+    const whole = SCREENS2.reduce((s, k) => s + chance3(k), 0), kinds = Object.keys(intent.criteria);
+    out.intent = answer(kinds, kinds.map((k) => k === "screen" ? whole : chance3(k)));
     const listed = Object.keys(widget.criteria).filter((k) => k !== "missing");
     out.widget = answer([...listed, "missing"], softmax([...await fit(listed.map((k) => widget.criteria[k]), "widget"), H.none[0]]));
     if (target?.type === "choice") {
@@ -412,7 +509,7 @@ function smallModel(buffer) {
       }
       const options = Object.keys(q.criteria);
       if (name2 === "screen") {
-        out[name2] = answer(options, options.map((k) => whole && SCREENS2.includes(k) ? chance2(k) / whole : 0));
+        out[name2] = answer(options, options.map((k) => whole && SCREENS2.includes(k) ? chance3(k) / whole : 0));
         continue;
       }
       if (name2.startsWith("setting:")) {
@@ -628,13 +725,13 @@ var TIE = 0.75;
 var HEED = 0.7;
 var HELPS2 = { offer: 0.2, sure: 0.3 };
 var ABSENT = 0.7;
-var chance = (a, option) => a?.type === "choice" && Object.hasOwn(a.probabilities, option) ? a.probabilities[option] : 0;
+var chance2 = (a, option) => a?.type === "choice" && Object.hasOwn(a.probabilities, option) ? a.probabilities[option] : 0;
 function values(type, def, answers) {
-  const props = {}, all = variants(type, def), sum = all.reduce((s, v) => s + chance(answers.widget, v.key), 0);
+  const props = {}, all = variants(type, def), sum = all.reduce((s, v) => s + chance2(answers.widget, v.key), 0);
   let p = 1;
-  const top = all.reduce((a, b) => chance(answers.widget, b.key) > chance(answers.widget, a.key) ? b : a);
+  const top = all.reduce((a, b) => chance2(answers.widget, b.key) > chance2(answers.widget, a.key) ? b : a);
   if (top.prop && sum) {
-    if (chance(answers.widget, top.key) / sum >= 0.5)
+    if (chance2(answers.widget, top.key) / sum >= 0.5)
       props[top.prop] = top.value;
     else
       p *= 0.7;
@@ -643,7 +740,7 @@ function values(type, def, answers) {
     const a = answers[`${type}.${prop}`];
     if (a?.type !== "choice")
       continue;
-    const sure = chance(a, a.choice);
+    const sure = chance2(a, a.choice);
     if (a.choice === "(other)" && sure >= 0.6)
       return null;
     if (a.choice === "(unsaid)" || a.choice === "(other)")
@@ -658,7 +755,7 @@ function values(type, def, answers) {
 }
 function show(type, props, { catalog, tree, place }, target) {
   const def = catalog.widgets[type], subject = Object.keys(props).filter((p) => typeof props[p] === "string");
-  const same = tree.nodes.filter((n) => n.type === type), there = same.find((n) => subject.every((p) => n.props[p] === props[p])) ?? same.find((n) => chance(target, n.id) >= 0.6);
+  const same = tree.nodes.filter((n) => n.type === type), there = same.find((n) => subject.every((p) => n.props[p] === props[p])) ?? same.find((n) => chance2(target, n.id) >= 0.6);
   if (there)
     return Object.entries(props).filter(([p, v]) => there.props[p] !== v).map(([prop, value]) => ({ op: "set", id: there.id, prop, value }));
   const stem = [type, ...subject.map((p) => String(props[p]))].map(words).join(" ").replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+|-+$/g, "").slice(0, 26) || "widget";
@@ -698,7 +795,6 @@ function moveOps(move, node, { catalog, tree, text }) {
 }
 var POINTS = /\b(it|that|those|these|them|this(?! (week|month|year|quarter|morning)))\b/i;
 var plainly2 = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-var NAV2 = /\b(sidebar|side bar|menu|navigation|nav|tabs?|pages?|pills?|chips?|shortcuts?)\b/i;
 function pageWords(request) {
   const names = pagesOf(request).map((p) => plainly2(p.name));
   let said2 = ` ${plainly2(request.text)} `;
@@ -710,6 +806,13 @@ function pageWords(request) {
 function calledPages(request) {
   const said2 = pageWords(request);
   return pagesOf(request).filter((p) => said2.includes(` ${plainly2(p.name)} `));
+}
+function spelled(request) {
+  const pages = pagesOf(request);
+  if (!pages.length)
+    return request;
+  const { widgets, settings = {} } = request.catalog, known = new Set(plainly2([...Object.entries(widgets).flatMap(([type, def]) => [titled(type, def), shows(type, def)]), ...Object.values(settings).flatMap((x) => x.values.map(String)), ...pages.flatMap((x) => [x.name, x.about ?? ""])].join(" ")).split(" "));
+  return { ...request, text: respell(request.text, pages.map((x) => x.name), (word) => known.has(word)) };
 }
 var PILL = "(?:(?:menu|nav|navigation|sidebar|side bar) )?(?:pill|tab|button|link|chip|shortcut|icon|menu item|nav item|sidebar item|menu entry|entry)s?";
 var HIDE = /\b(hide|remove|delete|drop|get rid of|take (away|out|off)|lose|ditch|kill|disable|turn off|unpin|(dont|don t|do not) (want|need)|no more|close)\b/;
@@ -738,7 +841,7 @@ function exactSetting({ text, catalog, tree }) {
 }
 function exactWidget(request) {
   const { text, catalog, tree, place } = request, said2 = ` ${plainly2(text)} `;
-  if (barred(request) || NAV2.test(said2) || calledPages(request).length)
+  if (barred(request) || NAV.test(said2) || calledPages(request).length)
     return null;
   const named = Object.entries(catalog.widgets).filter(([type2, def2]) => !def2.sides && said2.includes(` ${plainly2(titled(type2, def2))} `)), [one] = named;
   if (!one || named.length > 1)
@@ -761,6 +864,7 @@ function exactWidget(request) {
   const ops = moveOps(move, there[0], request);
   return ops.length ? { kind: "do", label: label(MOVES[move][1]), ops, p: 1 } : { kind: "same", label: label(MOVES[move][1]) };
 }
+var GO = /^(?:please |can you |could you )?(?:(?:go|goto|jump|switch|move)(?: back| over)?(?: to)?|(?:take|get|bring) me(?: back| over)? to|(?:lets |let s )?(?:go )?back to) (?:the |my |our )?(.+?)(?: page)?(?: (?:please|pls|plz))?$/;
 var SEE = /^(?:please )?(?:open|go to|take me to|show(?: me)?|see) (?:the |my |our )?(.+?)(?: page)?(?: (?:please|pls))?$/;
 function shownToo({ catalog }, page) {
   const name2 = ` ${plainly2(page.name).replace(/s$/, "")}`;
@@ -773,8 +877,8 @@ function exactPage(request) {
   const bare = said2.replace(/^(the|my) /, "").replace(/ (please|pls)$/, "").replace(/ (page|tab)$/, ""), page = pages.find((p) => plainly2(p.name) === bare);
   if (page && page.id !== request.catalog.page)
     return { kind: "do", label: `Open ${page.name}`, ops: opening(page), go: page.id, p: 1 };
-  const wanted = SEE.exec(said2)?.[1], seen = pages.find((p) => plainly2(p.name) === wanted);
-  if (seen && !shownToo(request, seen))
+  const to = GO.exec(said2)?.[1], wanted = to ?? SEE.exec(said2)?.[1], seen = pages.find((p) => plainly2(p.name) === wanted);
+  if (seen && (to !== void 0 || !shownToo(request, seen)))
     return seen.id === request.catalog.page ? { kind: "same", label: `Open ${seen.name}` } : { kind: "do", label: `Open ${seen.name}`, ops: opening(seen), go: seen.id, p: 1 };
   const names = named.map((p) => plainly2(p.name)).join("|"), all = /\b(all|every)\b/.test(said2) || /\bthe (pills|tabs|chips)$/.test(said2);
   const phrase = new RegExp(names ? `\\b(?:${names})(?: (?:and|the|page|${names}))* ${PILL}\\b|\\b${PILL} (?:for|to|of|called|named|that says) (?:the |my )?(?:${names})\\b(?: (?:and|the|${names}))*` : `\\b(?:pill|tab|chip)s?\\b`);
@@ -793,6 +897,7 @@ function exactPage(request) {
   return able.length ? { kind: "do", label: pillLabel(does, able), ops: able.map((p) => ({ op: does, page: p.id })), p: 1 } : { kind: "cant", reason: "locked" };
 }
 var pillLabel = (op, pages) => `${op === "pin" ? "Add" : "Take"} ${pages.map((p) => p.name).join(", ").replace(/, ([^,]*)$/, " and $1")} ${op === "pin" ? "to" : "out of"} the sidebar`;
+var ALL_PAGES = /\b(?:all|every)(?: \w+){0,2} (?:pages?|tabs?|pills?|chips?|links?|buttons?|items?|shortcuts?|entries|menu|of (?:them|it))\b|\b(?:them|it) all\b|\beverything\b/i;
 var SPAN = { s: 3, m: 6, l: 12 };
 function cellsOf(nodes) {
   const rows = [];
@@ -863,21 +968,21 @@ function placings(request, answers, relation, that, intent) {
     const prop = variants(type, catalog.widgets[type])[1]?.prop;
     return prop && props[prop] !== void 0 ? `${prop}=${props[prop]}` : void 0;
   };
-  const added = Object.entries(catalog.widgets).flatMap(([type, def]) => variants(type, def).map((v) => ({ type, props: v.prop ? { [v.prop]: v.value } : {}, p: chance(answers.mover, `new ${v.key}`) }))).filter((v) => v.p > 0);
+  const added = Object.entries(catalog.widgets).flatMap(([type, def]) => variants(type, def).map((v) => ({ type, props: v.prop ? { [v.prop]: v.value } : {}, p: chance2(answers.mover, `new ${v.key}`) }))).filter((v) => v.p > 0);
   const twin = (v, n) => {
     const subject = about(v.type, v.props);
     return subject !== void 0 && subject === about(n.type, n.props);
   };
   for (const near of nodes) {
-    const stays = chance(answers.near, near.id);
+    const stays = chance2(answers.near, near.id);
     if (stays < 0.02)
       continue;
-    const left = 1 - chance(answers.mover, near.id), at = (move, other) => move / left * (stays / (1 - other)) * intent;
+    const left = 1 - chance2(answers.mover, near.id), at = (move, other) => move / left * (stays / (1 - other)) * intent;
     for (const node of nodes) {
       if (node === near)
         continue;
-      const own = chance(answers.mover, node.id) + (that.includes(node) ? chance(answers.mover, "(that)") : 0) + added.filter((v) => twin(v, node)).reduce((s, v) => s + v.p, 0);
-      const p = own < 0.02 ? 0 : Math.min(at(own, chance(answers.near, node.id)), intent);
+      const own = chance2(answers.mover, node.id) + (that.includes(node) ? chance2(answers.mover, "(that)") : 0) + added.filter((v) => twin(v, node)).reduce((s, v) => s + v.p, 0);
+      const p = own < 0.02 ? 0 : Math.min(at(own, chance2(answers.near, node.id)), intent);
       if (p < 0.02)
         continue;
       const order = relation === "swap" ? nodes.map((n) => n === node ? near : n === near ? node : n) : placedBy(nodes.filter((n) => n !== node), node, near, relation, nodes);
@@ -916,11 +1021,13 @@ function reorder(request, answers, called, sidebar) {
     if (p >= 0.02)
       out.push({ label, ops: pins(order2), p });
   };
-  const spot = (name2) => chance(answers.spot, name2), order = chance(answers.intent, "order");
-  const place = pair ? ["order", "first", "last", "go"].reduce((s, m) => s + chance(answers.intent, m), 0) : order;
-  const ends = { first: called.length === 1 ? chance(answers.intent, "first") * sidebar : 0, last: called.length === 1 ? chance(answers.intent, "last") * sidebar : 0 };
+  const said2 = plainly2(request.text), top = /\b(?:first|top)\b/.test(said2), bottom = /\b(?:last|bottom|end)\b/.test(said2);
+  const end = called.length === 1 && top !== bottom && (BY_ALL.test(said2) || !/\b(?:above|below|under|before|after|over|swap|switch|to last|second)\b/.test(said2)) ? top ? "first" : "last" : void 0;
+  const spot = (name2) => end ? name2 === end ? Math.max(0.9, chance2(answers.spot, name2)) : 0 : chance2(answers.spot, name2), order = chance2(answers.intent, "order");
+  const place = pair ? ["order", "first", "last", "go"].reduce((s, m) => s + chance2(answers.intent, m), 0) : order;
+  const ends = { first: called.length === 1 ? chance2(answers.intent, "first") * sidebar : 0, last: called.length === 1 ? chance2(answers.intent, "last") * sidebar : 0 };
   for (const { id } of pages) {
-    const sure = called.length === 1 ? called[0] === id ? 0.95 : 0 : chance(answers.moved, id), next = (other) => pair ? called.includes(id) && called.includes(other) ? 0.95 : 0 : chance(answers.moved, id), rest = now.filter((p) => p !== id);
+    const sure = called.length === 1 ? called[0] === id ? 0.95 : 0 : chance2(answers.moved, id), next = (other) => pair ? called.includes(id) && called.includes(other) ? 0.95 : 0 : chance2(answers.moved, id), rest = now.filter((p) => p !== id);
     add(`Move ${title(id)} to the top of the sidebar`, [id, ...rest], (order * spot("first") + ends.first) * sure);
     add(`Move ${title(id)} to the end of the sidebar`, [...rest, id], (order * spot("last") + ends.last) * sure);
     for (const other of rest) {
@@ -928,34 +1035,34 @@ function reorder(request, answers, called, sidebar) {
       add(`Move ${title(id)} above ${title(other)}`, rest.toSpliced(at, 0, id), place * spot(`above ${other}`) * next(other));
       add(`Move ${title(id)} below ${title(other)}`, rest.toSpliced(at + 1, 0, id), place * spot(`below ${other}`) * next(other));
       if (now.includes(id) && id < other)
-        add(`Swap ${title(id)} and ${title(other)}`, swapped, order * (spot(`swap ${other}`) * next(other) + spot(`swap ${id}`) * (pair ? next(other) : chance(answers.moved, other))));
+        add(`Swap ${title(id)} and ${title(other)}`, swapped, order * (spot(`swap ${other}`) * next(other) + spot(`swap ${id}`) * (pair ? next(other) : chance2(answers.moved, other))));
     }
   }
   add("Sort the sidebar by name", [...now].sort((a, b) => title(a).localeCompare(title(b))), order * spot("alphabet"));
   return out;
 }
 function heeded(request, { intent, target }) {
-  const move = intent?.type === "choice" && !NAV2.test(request.text) && relationIn(request) === void 0 ? said(request.text) : void 0;
-  if (intent?.type !== "choice" || !move || chance(target, "(absent)") >= 0.5)
+  const move = intent?.type === "choice" && !NAV.test(request.text) && relationIn(request) === void 0 ? said(request.text) : void 0;
+  if (intent?.type !== "choice" || !move || chance2(target, "(absent)") >= 0.5)
     return intent;
-  const lent = HEED * (1 - chance(intent, move) - chance(intent, "screen"));
+  const lent = HEED * (1 - chance2(intent, move) - chance2(intent, "screen"));
   return { ...intent, probabilities: Object.fromEntries(Object.entries({ [move]: 0, ...intent.probabilities }).map(([k, p]) => [k, k === move ? p + lent : k === "screen" ? p : p * (1 - HEED)])) };
 }
 function readings(request, answers) {
   const { catalog, tree, last = [] } = request, options = [], { widget, target, screen } = answers, intent = heeded(request, answers);
   const asking = /^(show|see|display|give|what|how|where|who|when|which)\b/i.test(request.text.trim()), resizing = asking ? void 0 : GROW.test(request.text) ? "bigger" : SHRINK.test(request.text) ? "smaller" : void 0;
-  const shows2 = chance(intent, "show") * (resizing ? 0.1 : 1), other = chance(intent, "other"), missing = chance(widget, "missing"), raw = (type) => variants(type, catalog.widgets[type]).reduce((s, v) => s + chance(widget, v.key), 0);
-  const unsaid = Object.entries(catalog.widgets).filter(([type, def]) => def.sides && !NAV2.test(request.text) && !` ${plainly2(request.text)} `.includes(` ${plainly2(titled(type, def))} `)).map(([type]) => type), drawn = 0.9 * unsaid.reduce((s, type) => s + raw(type), 0);
+  const shows2 = chance2(intent, "show") * (resizing ? 0.1 : 1), other = chance2(intent, "other"), missing = chance2(widget, "missing"), raw = (type) => variants(type, catalog.widgets[type]).reduce((s, v) => s + chance2(widget, v.key), 0);
+  const unsaid = Object.entries(catalog.widgets).filter(([type, def]) => def.sides && !NAV.test(request.text) && !` ${plainly2(request.text)} `.includes(` ${plainly2(titled(type, def))} `)).map(([type]) => type), drawn = 0.9 * unsaid.reduce((s, type) => s + raw(type), 0);
   const likely = (type) => unsaid.includes(type) ? raw(type) * 0.1 : drawn < 0.9 ? raw(type) / (1 - drawn) : raw(type), best = Math.max(0, ...Object.keys(catalog.widgets).map(likely));
-  const names = calledPages(request), called = (names.length === 1 ? names[0].id : void 0) ?? (request.it !== void 0 && POINTS.test(request.text) ? request.it : void 0);
-  const sure = (id) => called === void 0 ? chance(answers.page, id) : called === id ? Math.max(0.9, chance(answers.page, id)) : 0, noPage = called === void 0 ? chance(answers.page, "(none)") : 0;
-  const fits = Math.max(0, best - 0.5) * 2, lentOther = other < 0.7 ? other * fits : 0, lent = lentOther + (chance(intent, "go") + chance(intent, "pin")) * noPage * fits;
-  const page = Object.entries(catalog.settings ?? {}).flatMap(([name2, { values: values2 }]) => values2.map((value) => ({ name: name2, value, v: chance(answers[`setting:${name2}`], String(value)) }))).filter(({ v }) => v >= 0.02);
+  const names = calledPages(request), called = (names.length === 1 ? names[0].id : void 0) ?? (request.it !== void 0 && POINTS.test(request.text) ? request.it : !names.length && thisPage(request.text) && ["pin", "unpin", "order"].reduce((s, k) => s + chance2(intent, k), 0) >= 0.5 ? catalog.page : void 0);
+  const sure = (id) => called === void 0 ? chance2(answers.page, id) : called === id ? Math.max(0.9, chance2(answers.page, id)) : 0, noPage = called === void 0 && names.length < 2 && !ALL_PAGES.test(request.text) ? chance2(answers.page, "(none)") : 0;
+  const fits = Math.max(0, best - 0.5) * 2, lentOther = other < 0.7 ? other * fits : 0, lent = lentOther + (chance2(intent, "go") + chance2(intent, "pin")) * noPage * fits;
+  const page = Object.entries(catalog.settings ?? {}).flatMap(([name2, { values: values2 }]) => values2.map((value) => ({ name: name2, value, v: chance2(answers[`setting:${name2}`], String(value)) }))).filter(({ v }) => v >= 0.02);
   const setting = ({ name: name2, value }) => tree.settings?.[name2] === value ? [] : [{ op: "setting", name: name2, value }];
   const clear = page.filter(({ v }) => v >= 0.6), also = clear.flatMap(setting);
-  const stray = names.length || called !== void 0 || NAV2.test(request.text) ? 0 : chance(intent, "order");
-  const relation = answers.mover && relationIn(request), two = relation ? (1 - chance(answers.near, "(none)")) * (1 - chance(answers.mover, "(none)")) : 0;
-  const wants = (move) => chance(intent, move) * (move === "first" || move === "last" ? 1 - 0.9 * two : 1) + (move === resizing ? chance(intent, "show") - shows2 : 0) + (move === "first" || move === "last" ? stray * chance(answers.spot, move) : 0);
+  const stray = names.length || called !== void 0 || NAV.test(request.text) ? 0 : chance2(intent, "order");
+  const relation = answers.mover && relationIn(request), two = relation ? (1 - chance2(answers.near, "(none)")) * (1 - chance2(answers.mover, "(none)")) : 0;
+  const wants = (move) => chance2(intent, move) * (move === "first" || move === "last" ? 1 - 0.9 * two : 1) + (move === resizing ? chance2(intent, "show") - shows2 : 0) + (move === "first" || move === "last" ? stray * chance2(answers.spot, move) : 0);
   let unlisted = 0;
   for (const [type, def] of Object.entries(catalog.widgets)) {
     let p = (shows2 + lent) * likely(type);
@@ -967,7 +1074,7 @@ function readings(request, answers) {
       continue;
     }
     if (tree.nodes.some((n) => n.type === type && Object.entries(said2.props).every(([k, v]) => typeof v !== "string" || n.props[k] === v)))
-      p *= 1 - ABSENT * chance(target, "(absent)");
+      p *= 1 - ABSENT * chance2(target, "(absent)");
     options.push({ label: `Show ${name(type, said2.props, def, true)}`, ops: [...show(type, said2.props, request, target), ...also], p: p * said2.p, type, props: said2.props, shows: true });
   }
   const subject = (o) => {
@@ -979,7 +1086,7 @@ function readings(request, answers) {
     if (about)
       o.p = shown.reduce((s, x) => s + (x.about === about ? x.p : 0), 0) - shown.filter((x) => x.about === about && x.p > (shown.find((y) => y.o === o)?.p ?? 0)).length * 1e-6;
   const sets = (some, v) => {
-    const p = v * (chance(intent, "screen") + shows2 * (1 - best));
+    const p = v * (chance2(intent, "screen") + shows2 * (1 - best));
     if (p >= 0.02)
       options.push({ label: some.map((s) => `Set ${words(s.name)} to ${words(String(s.value))}`).join(". "), ops: some.flatMap(setting), p });
   };
@@ -989,8 +1096,8 @@ function readings(request, answers) {
     if (!clear.includes(s))
       sets([s], s.v);
   const others = (node) => Math.max(0, ...Object.keys(catalog.widgets).filter((type) => type !== node.type).map(likely));
-  const aimed = (node) => chance(target, node.id) * (node.side && others(node) >= 0.4 && !` ${plainly2(request.text)} `.includes(` ${plainly2(titled(node.type, catalog.widgets[node.type]))} `) ? 0.1 : 1);
-  const onPage = tree.nodes.filter((n) => !n.side), away = onPage.length ? chance(target, "(absent)") + tree.nodes.reduce((s, n) => s + chance(target, n.id) - aimed(n), 0) : 1 - tree.nodes.reduce((s, n) => s + aimed(n), 0);
+  const aimed = (node) => chance2(target, node.id) * (node.side && others(node) >= 0.4 && !` ${plainly2(request.text)} `.includes(` ${plainly2(titled(node.type, catalog.widgets[node.type]))} `) ? 0.1 : 1);
+  const onPage = tree.nodes.filter((n) => !n.side), away = onPage.length ? chance2(target, "(absent)") + tree.nodes.reduce((s, n) => s + chance2(target, n.id) - aimed(n), 0) : 1 - tree.nodes.reduce((s, n) => s + aimed(n), 0);
   for (const [type, def] of Object.entries(catalog.widgets))
     for (const [move, where] of [["first", "at the top"], ["last", "at the bottom"], ["bigger", "large"], ["smaller", "small"]]) {
       const p = wants(move) * away * likely(type), said2 = p >= 0.02 ? values(type, def, answers) : null, [add] = said2 ? show(type, said2.props, { ...request, place: move === "last" ? "end" : request.place }, target) : [];
@@ -1001,12 +1108,12 @@ function readings(request, answers) {
     }
   const pointed = tree.nodes.filter((n) => last.includes(n.id)), that = pointed.length ? pointed : onPage.length === 1 ? onPage : [];
   if (relation) {
-    const both = 1 - chance(answers.near, "(none)"), sounds = ["first", "last", "bigger", "smaller"].reduce((s, m) => s + chance(intent, m), 0) + (NAV2.test(request.text) || names.length > 1 ? 0 : chance(intent, "order") + chance(intent, "pin")) + (asking ? 0 : chance(intent, "show"));
-    options.push(...placings(request, answers, relation, that, chance(intent, "place") + sounds * both * 0.9));
+    const both = 1 - chance2(answers.near, "(none)"), sounds = ["first", "last", "bigger", "smaller"].reduce((s, m) => s + chance2(intent, m), 0) + (NAV.test(request.text) || names.length > 1 ? 0 : chance2(intent, "order") + chance2(intent, "pin")) + (asking ? 0 : chance2(intent, "show"));
+    options.push(...placings(request, answers, relation, that, chance2(intent, "place") + sounds * both * 0.9));
   }
   for (const node of tree.nodes) {
-    const on = aimed(node) + (that.includes(node) && (best < 0.5 || POINTS.test(request.text)) ? chance(target, "(that)") : 0), def = catalog.widgets[node.type];
-    const sole = chance(target, node.id) >= 0.5 && likely(node.type) >= 0.5 && tree.nodes.filter((n) => n.type === node.type).length === 1 ? values(node.type, def, answers)?.props : void 0;
+    const on = aimed(node) + (that.includes(node) && (best < 0.5 || POINTS.test(request.text)) ? chance2(target, "(that)") : 0), def = catalog.widgets[node.type];
+    const sole = chance2(target, node.id) >= 0.5 && likely(node.type) >= 0.5 && tree.nodes.filter((n) => n.type === node.type).length === 1 ? values(node.type, def, answers)?.props : void 0;
     const filter = Object.entries(sole ?? {}).filter(([k, v]) => v !== "all" && node.props[k] !== v);
     const sized = sizeNamed(request.text, def.sizes, node.size) !== void 0;
     for (const move of Object.keys(MOVES)) {
@@ -1020,24 +1127,24 @@ function readings(request, answers) {
       options.push({ label: `${MOVES[done][1]} ${name(node.type, { ...node.props, ...Object.fromEntries(sets2) }, def)}`, ops, p, type: node.type, target: node.id });
     }
     if (that.includes(node)) {
-      const p = shows2 * chance(target, "(that)"), said2 = p >= 0.02 ? values(node.type, def, answers) : null;
+      const p = shows2 * chance2(target, "(that)"), said2 = p >= 0.02 ? values(node.type, def, answers) : null;
       if (said2 && Object.keys(said2.props).length)
         options.push({ label: `Change ${name(node.type, { ...node.props, ...said2.props }, def, true)}`, ops: Object.entries(said2.props).filter(([k, v]) => node.props[k] !== v).map(([prop, value]) => ({ op: "set", id: node.id, prop, value })), p: p * said2.p, type: node.type, target: node.id, props: said2.props });
     }
   }
   for (const [k, [, label]] of Object.entries(SCREEN)) {
-    const loose = k === "compact" ? chance(intent, "smaller") * (away + (that.length ? 0 : chance(target, "(that)"))) : 0;
-    const p = (chance(intent, "screen") + loose) * chance(screen, k) * (k === "clear" && !WIPES.test(request.text) ? 0.2 : 1);
+    const loose = k === "compact" ? chance2(intent, "smaller") * (away + (that.length ? 0 : chance2(target, "(that)"))) : 0;
+    const p = (chance2(intent, "screen") + loose) * chance2(screen, k) * (k === "clear" && !WIPES.test(request.text) ? 0.2 : 1);
     if (p < 0.02)
       continue;
     const ops = k === "undo" ? [] : k === "clear" ? tree.nodes.filter((n) => !n.side).map((n) => ({ op: "remove", id: n.id })) : [{ op: "density", value: k === "compact" ? "compact" : "comfortable" }];
     options.push({ label, ops, p, ...k === "undo" && { undo: true } });
   }
-  const several2 = names.length ? names : /\b(all|every|everything)\b/i.test(request.text) ? pagesOf(request) : [];
+  const several2 = names.length ? names : ALL_PAGES.test(request.text) ? pagesOf(request) : [];
   for (const info of pagesOf(request)) {
     const { id, name: title, pinned, movable } = info;
-    const go = chance(intent, "go") * sure(id), pin = chance(intent, "pin") * sure(id);
-    const tab = called === id ? chance(intent, "remove") * tree.nodes.filter((n) => n.side).reduce((s, n) => s + chance(target, n.id), 0) : 0, unpin = (chance(intent, "unpin") + tab) * sure(id);
+    const go = chance2(intent, "go") * sure(id), pin = chance2(intent, "pin") * sure(id);
+    const tab = called === id ? chance2(intent, "remove") * tree.nodes.filter((n) => n.side).reduce((s, n) => s + chance2(target, n.id), 0) : 0, unpin = (chance2(intent, "unpin") + tab) * sure(id);
     if (go >= 0.02)
       options.push({ label: `Open ${title}`, ops: opening(info), p: go, ...id !== catalog.page && { go: id } });
     if (several2.length > 1)
@@ -1048,16 +1155,16 @@ function readings(request, answers) {
       options.push({ label: `Take ${title} out of the sidebar`, ops: pinned ? [{ op: "unpin", page: id }] : [], p: unpin, ...pinned && !movable && { stays: true } });
   }
   for (const op of ["pin", "unpin"]) {
-    const p = chance(intent, op) * 0.95, change = several2.filter((x) => x.movable && x.pinned !== (op === "pin"));
+    const p = chance2(intent, op) * 0.95, change = several2.filter((x) => x.movable && x.pinned !== (op === "pin"));
     if (several2.length > 1 && p >= 0.02)
       options.push({ label: pillLabel(op, change.length ? change : several2), ops: change.map((x) => ({ op, page: x.id })), p });
   }
   if (!stray)
-    options.push(...reorder(request, answers, called !== void 0 ? [called] : names.map((p) => p.id), tree.nodes.filter((n) => n.side).reduce((s, n) => s + chance(target, n.id), 0)));
+    options.push(...reorder(request, answers, called !== void 0 ? [called] : names.map((p) => p.id), tree.nodes.filter((n) => n.side).reduce((s, n) => s + chance2(target, n.id), 0)));
   const sided = dockable(catalog);
   for (const [type, def] of sided)
     for (const side of def.sides) {
-      const p = chance(intent, "dock") * chance(answers.side, side) * (sided.length === 1 ? 1 : Math.max(likely(type), ...tree.nodes.filter((n) => n.type === type).map((n) => chance(target, n.id))));
+      const p = chance2(intent, "dock") * chance2(answers.side, side) * (sided.length === 1 ? 1 : Math.max(likely(type), ...tree.nodes.filter((n) => n.type === type).map((n) => chance2(target, n.id))));
       if (p < 0.02)
         continue;
       const there = tree.nodes.find((n) => n.type === type), [add] = there ? [] : show(type, {}, request, target);
@@ -1067,8 +1174,8 @@ function readings(request, answers) {
   return {
     options: options.sort((a, b) => b.p - a.p),
     ...best >= 0.5 && { named: Object.keys(catalog.widgets).find((type) => likely(type) === best) },
-    missing: (shows2 + lent) * missing * (1 - named) + moved * away * missing + unlisted + ["go", "pin", "unpin"].reduce((s, m) => s + chance(intent, m), 0) * noPage * (1 - fits),
-    absent: chance(intent, "remove") * away,
+    missing: (shows2 + lent) * missing * (1 - named) + moved * away * missing + unlisted + ["go", "pin", "unpin"].reduce((s, m) => s + chance2(intent, m), 0) * noPage * (1 - fits),
+    absent: chance2(intent, "remove") * away,
     offTopic: other - lentOther
   };
 }
@@ -1079,11 +1186,13 @@ function shows(type, def) {
 }
 async function hear(request, decide, whole) {
   const state = describeState(request, whole), widgets = Object.entries(request.catalog.widgets);
-  const [answers, more] = await Promise.all([
+  const pages = pagesOf(request);
+  const [answers, more, menu] = await Promise.all([
     decide(state, questions(request)),
-    said(request.text) || !widgets.length ? {} : decide(state, { helps: { type: "noul", instructions: `The dashboard can only show these: ${widgets.map(([type, def]) => shows(type, def)).join("; ")}. Would seeing one of them give the user what they ask for? No if they want something done, such as sending, booking or changing a record. No if they want a reason, advice or a prediction, or information that none of these has.` } })
+    said(request.text) || !widgets.length ? {} : decide(state, { helps: { type: "noul", instructions: `The dashboard can only show these: ${widgets.map(([type, def]) => shows(type, def)).join("; ")}. Would seeing one of them give the user what they ask for? No if they want something done, such as sending, booking or changing a record. No if they want a reason, advice or a prediction, or information that none of these has.` } }),
+    pages.length && aboutPages(request.text) ? decide({ ...request.about && { app: request.about }, request: request.text }, menuQuestions(pages)) : {}
   ]);
-  return { ...answers, ...more };
+  return { ...pages.length ? heedMenu(request.text, pages, calledPages(request), { ...answers, ...menu }) : answers, ...more };
 }
 function describeState({ text, tree, catalog, about, last = [] }, whole) {
   const touched = !POINTS.test(text) ? [] : tree.nodes.filter((n) => last.includes(n.id)).map((n) => describe(n, catalog));
@@ -1110,7 +1219,7 @@ function judge(request, answers, limits) {
   const helps = !top.shows || top.ops.length > 0 && top.ops.every((op) => op.op === "set") || restyles(request.text, catalog.widgets[top.type]) ? 1 : answers.helps?.type === "noul" ? answers.helps.noul : 1;
   if (helps < HELPS2.sure) {
     const offer = helps >= HELPS2.offer || beyond(request.text) === "why" ? guesses.filter((o) => o.ops.length).slice(0, 2) : [];
-    return offer.length ? { kind: "ask", options: offer } : { kind: "cant", reason: missing > chance(answers.intent, "other") ? "missing" : "off-topic" };
+    return offer.length ? { kind: "ask", options: offer } : { kind: "cant", reason: missing > chance2(answers.intent, "other") ? "missing" : "off-topic" };
   }
   return top.ops.length || top.undo || top.go !== void 0 ? { kind: "do", ...plain(top) } : { kind: "same", label: top.label };
 }
@@ -1134,9 +1243,11 @@ function joining({ catalog }) {
   };
 }
 async function inTurn(request, decide, limits) {
-  const whole = (text) => pagesOf(request).length > 0 && NAV2.test(text.replace(/\b(?:the|my|this|a) page\b/gi, "")) || relationIn({ ...request, text }) !== void 0;
+  const whole = (text) => pagesOf(request).length > 0 && NAV.test(text.replace(/\b(?:the|my|this|a) page\b/gi, "")) || relationIn({ ...request, text }) !== void 0;
   const clauses = clausesOf(request.text, joining(request)).map((c) => whole(c.text) ? { ...c, units: [c.text] } : c);
   if (clauses.flatMap((c) => c.units).length < 2)
+    return null;
+  if (clauses.some((c, i) => i > 0 && aboutPages(c.text) && POINTS.test(c.text) && !calledPages({ ...request, text: c.text }).length && (!complete(clauses[i - 1].text) && !said(clauses[i - 1].text) || /\bpage (?:for|about|on|with) (?:that|this|it|them)\b/i.test(c.text))))
     return null;
   const listen = (text) => {
     const part = { ...request, text }, first = exact(part) ? void 0 : hear(part, decide, alone(text) ? void 0 : request.text);
@@ -1184,7 +1295,8 @@ async function inTurn(request, decide, limits) {
     return null;
   return { kind: "do", label: [...new Set(done.map((d) => d.label))].join(". "), ops: done.flatMap((d) => d.ops), p: Math.min(...done.map((d) => d.p)), ...go !== void 0 && { go }, ...unsure.length && { unsure } };
 }
-async function interpret(request, decide, limits = LIMITS) {
+async function interpret(typed, decide, limits = LIMITS) {
+  const request = spelled(typed);
   return await inTurn(request, decide, limits) ?? single(request, decide, limits);
 }
 async function single(request, decide, limits, heard) {
@@ -1222,7 +1334,7 @@ async function single(request, decide, limits, heard) {
   const whole = judge(request, answers, limits);
   if (whole.kind === "do" && whole.ops.length > 1 && whole.ops.every((op) => op.op === "pin" || op.op === "unpin") && !verbs)
     return whole;
-  const list = several2 >= 0.5 || verbs || request.catalog.settings && chance(answers.intent, "screen") >= 0.3;
+  const list = several2 >= 0.5 || verbs || request.catalog.settings && chance2(answers.intent, "screen") >= 0.3;
   if (list && clear.length) {
     const { done, unsure, both } = oneByOne(await Promise.all(parts.map((text, i) => clear[i] ? null : hear({ ...request, text }, decide, VERB2.test(text) || alone(text) ? void 0 : request.text))));
     if (done.length && (done.length > 1 || whole.kind !== "do" || verbs && unsure.length))
@@ -1230,9 +1342,9 @@ async function single(request, decide, limits, heard) {
   }
   if (whole.kind === "cant" && whole.reason === "locked")
     return whole;
-  const move = Object.keys(MOVES).find((m) => chance(answers.intent, m) >= 0.5);
+  const move = Object.keys(MOVES).find((m) => chance2(answers.intent, m) >= 0.5);
   if (move && request.tree.nodes.length > 1 && (several2 >= 0.5 || whole.kind === "ask")) {
-    const all = await each(request, move, chance(answers.intent, move), decide);
+    const all = await each(request, move, chance2(answers.intent, move), decide);
     if (all?.ops.length) {
       const { count, ...change } = all;
       return count > 1 && several2 < 0.5 && whole.kind === "ask" ? { kind: "ask", options: [change, ...whole.options] } : { kind: "do", ...change };
@@ -1242,12 +1354,12 @@ async function single(request, decide, limits, heard) {
   if (move && whole.kind !== "do" && type !== void 0 && !request.tree.nodes.some((n) => n.type === type))
     return move === "remove" ? { kind: "cant", reason: "absent" } : whole;
   const recent = request.tree.nodes.filter((n) => request.last?.includes(n.id));
-  if (move && move !== "remove" && recent.length && whole.kind !== "do" && Math.max(chance(answers.target, "(absent)"), ...request.tree.nodes.map((n) => chance(answers.target, n.id))) < 0.35) {
+  if (move && move !== "remove" && recent.length && whole.kind !== "do" && Math.max(chance2(answers.target, "(absent)"), ...request.tree.nodes.map((n) => chance2(answers.target, n.id))) < 0.35) {
     const ops = recent.flatMap((n) => moveOps(move, n, request)), label = `${MOVES[move][1]} ${recent.map((n) => name(n.type, n.props, request.catalog.widgets[n.type])).join("; ")}`;
-    return ops.length ? { kind: "do", label, ops, p: chance(answers.intent, move) } : { kind: "same", label };
+    return ops.length ? { kind: "do", label, ops, p: chance2(answers.intent, move) } : { kind: "same", label };
   }
-  if (move && request.tree.nodes.length > 1 && whole.kind === "cant" && chance(answers.target, "(absent)") < 0.5) {
-    const p = chance(answers.intent, move), options = [...request.tree.nodes].sort((a, b) => chance(answers.target, b.id) - chance(answers.target, a.id)).map((n) => ({ label: `${MOVES[move][1]} ${name(n.type, n.props, request.catalog.widgets[n.type])}`, ops: moveOps(move, n, request), p })).filter((o) => o.ops.length).slice(0, 4);
+  if (move && request.tree.nodes.length > 1 && whole.kind === "cant" && chance2(answers.target, "(absent)") < 0.5) {
+    const p = chance2(answers.intent, move), options = [...request.tree.nodes].sort((a, b) => chance2(answers.target, b.id) - chance2(answers.target, a.id)).map((n) => ({ label: `${MOVES[move][1]} ${name(n.type, n.props, request.catalog.widgets[n.type])}`, ops: moveOps(move, n, request), p })).filter((o) => o.ops.length).slice(0, 4);
     if (options.length)
       return { kind: "ask", options };
   }
